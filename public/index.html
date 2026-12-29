@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forja ao Vivo — Central de pedidos da Forja Burger</title>
+<meta name="description" content="Dashboard de pedidos em tempo real da Forja Burger (demonstração): pipeline ao vivo via WebSocket.">
+<style>
+  :root{
+    --base:#171310;
+    --panel:#221b16;
+    --panel-2:#2a211a;
+    --panel-3:#332920;
+    --line:#3a2f26;
+    --ember:#ff7a1a;
+    --ember-soft:#ffb347;
+    --text:#f3ead9;
+    --muted:#b3a189;
+    --faint:#7d6f5c;
+    --ok:#8fce6e;
+    --danger:#ff5a4e;
+    --radius:14px;
+    --font-title:"Archivo","Segoe UI",system-ui,-apple-system,sans-serif;
+    --font-body:"Archivo","Segoe UI",system-ui,-apple-system,sans-serif;
+    --font-mono:"IBM Plex Mono",ui-monospace,"SF Mono",SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scrollbar-color:var(--line) var(--base)}
+  body{
+    background:var(--base);
+    color:var(--text);
+    font-family:var(--font-body);
+    font-size:16px;
+    line-height:1.45;
+    overflow-x:hidden;
+    min-height:100vh;
+  }
+  button{font:inherit;cursor:pointer}
+  :focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;align-items:center;gap:20px;flex-wrap:wrap;
+    padding:16px 22px 14px;
+    border-bottom:1px solid var(--line);
+    background:var(--panel);
+  }
+  .brand{display:flex;align-items:center;gap:14px;min-width:0}
+  .brand-mark{
+    width:42px;height:42px;flex:none;border-radius:10px;
+    background:var(--ember);color:#171310;
+    display:grid;place-items:center;
+    font-family:var(--font-title);font-weight:900;font-size:1.3rem;letter-spacing:-.02em;
+  }
+  .brand h1{
+    font-family:var(--font-title);font-weight:900;letter-spacing:-.01em;
+    font-size:clamp(1.35rem,3.4vw,1.9rem);line-height:1;text-transform:uppercase;
+  }
+  .brand h1 em{font-style:normal;color:var(--ember)}
+  .brand small{display:block;color:var(--muted);font-size:.78rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin-top:3px}
+  .live-dot{
+    width:9px;height:9px;border-radius:50%;background:var(--ember);flex:none;
+    animation:pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
+  .head-right{margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .clock{
+    font-family:var(--font-mono);font-size:1.55rem;font-weight:600;letter-spacing:.02em;
+    background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:5px 14px;
+  }
+  .clock small{display:block;font-size:.6rem;letter-spacing:.18em;color:var(--muted);text-align:center;font-weight:600}
+  .demo-badge{
+    border:1.5px dashed var(--ember);color:var(--ember-soft);
+    font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
+    padding:7px 11px;border-radius:8px;white-space:nowrap;
+  }
+  .conn{
+    display:flex;align-items:center;gap:8px;font-size:.82rem;font-weight:700;
+    border:1px solid var(--line);border-radius:999px;padding:7px 13px;background:var(--panel-2);
+  }
+  .conn i{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none}
+  .conn.on i{background:var(--ok)}
+  .conn.off i{background:var(--danger)}
+  .btn-sim{
+    background:var(--ember);color:#171310;border:none;border-radius:10px;
+    font-weight:900;letter-spacing:.02em;padding:11px 18px;min-height:44px;
+    transition:transform 180ms cubic-bezier(.22,1,.36,1),background 180ms;
+  }
+  .btn-sim:hover{background:var(--ember-soft)}
+  .btn-sim:active{transform:scale(.96)}
+
+  /* ---------- KPIs ---------- */
+  .kpis{
+    display:grid;grid-template-columns:repeat(5,1fr);gap:12px;
+    padding:16px 22px 4px;
+  }
+  .kpi{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:13px 16px 11px;position:relative;overflow:hidden;
+  }
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--panel-3)}
+  .kpi.hot::before{background:var(--ember)}
+  .kpi span{display:block;font-size:.68rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+  .kpi strong{
+    display:block;font-family:var(--font-mono);font-weight:600;
+    font-size:clamp(1.35rem,2.6vw,1.8rem);margin-top:2px;line-height:1.1;
+  }
+  .kpi strong.bump{animation:bump 300ms cubic-bezier(.22,1,.36,1)}
+  @keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.07)}100%{transform:scale(1)}}
+  .kpi small{color:var(--faint);font-size:.75rem;font-weight:600}
+
+  /* ---------- layout ---------- */
+  .layout{
+    display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px;
+    padding:14px 22px 26px;align-items:start;
+  }
+  .chart-card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px 16px 10px;margin-bottom:16px;
+  }
+  .chart-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+  .chart-head h2{font-family:var(--font-title);font-size:.95rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+  .chart-head span{color:var(--muted);font-size:.8rem;font-weight:600}
+  .chart-head b{margin-left:auto;font-family:var(--font-mono);color:var(--ember-soft);font-size:.95rem}
+  #chart{width:100%;height:110px;display:block}
+
+  /* ---------- pipeline ---------- */
+  .pipeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .col{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    min-height:300px;display:flex;flex-direction:column;
+    transition:border-color 200ms;
+  }
+  .col.drop-ok{border-color:var(--ember)}
+  .col-head{
+    display:flex;align-items:center;gap:9px;
+    padding:12px 14px;border-bottom:1px solid var(--line);
+  }
+  .col-head .stage-dot{width:9px;height:9px;border-radius:3px;flex:none;background:var(--faint)}
+  .col[data-status="novo"] .stage-dot{background:var(--ember-soft)}
+  .col[data-status="preparo"] .stage-dot{background:var(--ember)}
+  .col[data-status="saiu"] .stage-dot{background:#e8c15a}
+  .col[data-status="entregue"] .stage-dot{background:var(--ok)}
+  .col-head h2{font-family:var(--font-title);font-size:.86rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+  .col-head .count{
+    margin-left:auto;font-family:var(--font-mono);font-size:.85rem;font-weight:600;
+    background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:1px 10px;
+  }
+  .col-body{padding:10px;display:flex;flex-direction:column;gap:10px;flex:1}
+  .col-empty{color:var(--faint);font-size:.85rem;font-weight:600;text-align:center;padding:22px 8px;border:1.5px dashed var(--line);border-radius:10px}
+
+  .card{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:12px;
+    padding:12px 13px 11px;
+    animation:cardIn 380ms cubic-bezier(.22,1,.36,1);
+  }
+  @keyframes cardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .card[draggable="true"]{cursor:grab}
+  .card.alert{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+  .card-top{display:flex;align-items:center;gap:8px}
+  .card-id{font-family:var(--font-title);font-weight:900;font-size:1.12rem;letter-spacing:.01em}
+  .chip{
+    font-size:.64rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+    border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted);
+  }
+  .chip.hot{color:var(--ember-soft);border-color:var(--ember)}
+  .elapsed{
+    margin-left:auto;font-family:var(--font-mono);font-size:.92rem;font-weight:600;color:var(--ember-soft);
+  }
+  .card.alert .elapsed{color:var(--danger)}
+  .customer{color:var(--muted);font-size:.83rem;font-weight:700;margin-top:1px}
+  .lines{list-style:none;margin:9px 0 10px;display:flex;flex-direction:column;gap:2px}
+  .lines li{font-size:.88rem;display:flex;gap:7px}
+  .lines .q{font-family:var(--font-mono);color:var(--ember-soft);font-weight:600;flex:none}
+  .card-foot{display:flex;align-items:center;gap:8px;border-top:1px dashed var(--line);padding-top:10px}
+  .total{font-family:var(--font-mono);font-weight:600;font-size:1.05rem}
+  .prep-info{font-size:.76rem;color:var(--faint);font-weight:700}
+  .btn-advance{
+    margin-left:auto;background:var(--ember);color:#171310;border:none;border-radius:9px;
+    font-weight:900;font-size:.83rem;padding:9px 13px;min-height:40px;
+    transition:transform 180ms cubic-bezier(.22,1,.36,1),background 180ms;
+  }
+  .btn-advance:hover{background:var(--ember-soft)}
+  .btn-advance:active{transform:scale(.95)}
+  .btn-cancel{
+    background:none;border:1px solid var(--line);color:var(--muted);border-radius:9px;
+    font-weight:700;font-size:.78rem;padding:8px 10px;min-height:40px;
+    transition:color 180ms,border-color 180ms;
+  }
+  .btn-cancel:hover{color:var(--danger);border-color:var(--danger)}
+  .cancel-form{display:none;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+  .card.cancelling .cancel-form{display:block}
+  .card.cancelling .card-foot{display:none}
+  .cancel-form label{display:block;font-size:.74rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .cancel-row{display:flex;gap:7px}
+  .cancel-row input{
+    flex:1;min-width:0;background:var(--base);border:1px solid var(--line);border-radius:8px;
+    color:var(--text);padding:9px 10px;font:inherit;font-size:.88rem;min-height:40px;
+  }
+  .cancel-row input::placeholder{color:var(--faint)}
+  .btn-confirm-cancel{
+    background:var(--danger);color:#fff;border:none;border-radius:8px;font-weight:800;
+    font-size:.8rem;padding:9px 12px;min-height:40px;transition:transform 180ms;
+  }
+  .btn-confirm-cancel:active{transform:scale(.95)}
+  .btn-back{
+    background:none;border:none;color:var(--muted);font-size:.8rem;font-weight:700;
+    margin-top:7px;padding:4px 2px;min-height:32px;
+  }
+  .alert-tag{
+    display:none;font-size:.66rem;font-weight:900;letter-spacing:.1em;color:var(--danger);
+    text-transform:uppercase;
+  }
+  .card.alert .alert-tag{display:inline}
+
+  /* ---------- feed ---------- */
+  .feed{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    display:flex;flex-direction:column;max-height:calc(100vh - 210px);position:sticky;top:14px;
+  }
+  .feed-head{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:9px}
+  .feed-head h2{font-family:var(--font-title);font-size:.88rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+  .feed-head span{margin-left:auto;font-family:var(--font-mono);font-size:.78rem;color:var(--faint)}
+  .feed-list{list-style:none;overflow-y:auto;padding:8px 0}
+  .feed-item{
+    display:flex;gap:10px;padding:7px 16px;font-size:.87rem;align-items:baseline;
+    animation:cardIn 300ms cubic-bezier(.22,1,.36,1);
+  }
+  .feed-item i{width:8px;height:8px;border-radius:50%;flex:none;position:relative;top:-1px;background:var(--faint)}
+  .feed-item.created i{background:var(--ember-soft)}
+  .feed-item.advanced i{background:var(--ember)}
+  .feed-item.cancelled i{background:var(--danger)}
+  .feed-item.error i{background:var(--danger)}
+  .feed-item time{font-family:var(--font-mono);font-size:.72rem;color:var(--faint);flex:none}
+  .feed-item p{flex:1}
+  .feed-empty{color:var(--faint);font-size:.85rem;padding:14px 16px}
+
+  footer{padding:0 22px 20px;color:var(--faint);font-size:.78rem;font-weight:600}
+
+  /* ---------- responsivo ---------- */
+  @media (max-width:1180px){
+    .layout{grid-template-columns:1fr}
+    .feed{position:static;max-height:340px}
+  }
+  @media (max-width:900px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .kpi:last-child{grid-column:1 / -1}
+  }
+  @media (max-width:760px){
+    header{padding:13px 14px}
+    .kpis,.layout{padding-left:14px;padding-right:14px}
+    .pipeline{
+      display:flex;overflow-x:auto;scroll-snap-type:x mandatory;
+      padding-bottom:8px;margin:0 -14px;padding-left:14px;padding-right:14px;
+    }
+    .col{flex:0 0 84%;scroll-snap-align:start;min-height:260px}
+    .clock{font-size:1.2rem}
+    .btn-sim{width:100%}
+    .head-right{width:100%}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">F</div>
+    <div>
+      <h1>Forja <em>ao Vivo</em></h1>
+      <small>Central de pedidos · Forja Burger</small>
+    </div>
+    <span class="live-dot" aria-hidden="true"></span>
+  </div>
+  <div class="head-right">
+    <span class="demo-badge">Demonstração — dados simulados</span>
+    <div class="conn off" id="conn" role="status"><i></i><span id="connText">Conectando…</span></div>
+    <div class="clock"><span id="clock">--:--:--</span><small>horário da casa</small></div>
+    <button class="btn-sim" id="btnSim" type="button">Simular pedido</button>
+  </div>
+</header>
+
+<section class="kpis" aria-label="Indicadores ao vivo">
+  <div class="kpi hot"><span>Pedidos hoje</span><strong id="kPedidos">–</strong><small>demanda do dia</small></div>
+  <div class="kpi hot"><span>Faturamento</span><strong id="kFat">–</strong><small>entregues + em andamento</small></div>
+  <div class="kpi"><span>Ticket médio</span><strong id="kTicket">–</strong><small>por pedido válido</small></div>
+  <div class="kpi"><span>Tempo médio de preparo</span><strong id="kPreparo">–</strong><small>preparo → saída (entregues)</small></div>
+  <div class="kpi"><span>Telas conectadas</span><strong id="kConn">–</strong><small>sincronizadas agora</small></div>
+</section>
+
+<div class="layout">
+  <main>
+    <section class="chart-card" aria-label="Gráfico de pedidos por minuto">
+      <div class="chart-head">
+        <h2>Ritmo da cozinha</h2>
+        <span>pedidos por minuto · últimos 30 min</span>
+        <b id="chartPeak">pico: –</b>
+      </div>
+      <canvas id="chart" height="110"></canvas>
+    </section>
+
+    <section class="pipeline" id="pipeline" aria-label="Pipeline de pedidos">
+      <div class="col" data-status="novo">
+        <div class="col-head"><span class="stage-dot"></span><h2>Novo</h2><span class="count" data-count>0</span></div>
+        <div class="col-body" data-col="novo"></div>
+      </div>
+      <div class="col" data-status="preparo">
+        <div class="col-head"><span class="stage-dot"></span><h2>Em preparo</h2><span class="count" data-count>0</span></div>
+        <div class="col-body" data-col="preparo"></div>
+      </div>
+      <div class="col" data-status="saiu">
+        <div class="col-head"><span class="stage-dot"></span><h2>Saiu para entrega</h2><span class="count" data-count>0</span></div>
+        <div class="col-body" data-col="saiu"></div>
+      </div>
+      <div class="col" data-status="entregue">
+        <div class="col-head"><span class="stage-dot"></span><h2>Entregue</h2><span class="count" data-count>0</span></div>
+        <div class="col-body" data-col="entregue"></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="feed" aria-label="Feed de eventos">
+    <div class="feed-head"><h2>Eventos</h2><span id="feedCount"></span></div>
+    <ul class="feed-list" id="feedList"><li class="feed-empty">Aguardando eventos…</li></ul>
+  </aside>
+</div>
+
+<footer>Forja Burger é uma marca fictícia (projeto de portfólio). Todos os pedidos, valores e clientes desta tela são simulados e gerados na hora — nenhum dado real.</footer>
+
+<script>
+"use strict";
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
+
+const NEXT = { novo: "preparo", preparo: "saiu", saiu: "entregue" };
+const ADVANCE_LABEL = { novo: "Iniciar preparo", preparo: "Saiu para entrega", saiu: "Marcar entregue" };
+const ORIGIN_LABEL = { app: "App", whatsapp: "WhatsApp", balcao: "Balcão", simulador: "Simulador" };
+const PREPARO_ALERT_MS = 12 * 60 * 1000;
+
+const state = {
+  orders: new Map(),
+  events: [],
+  kpis: null,
+  series: { labels: [], counts: [] },
+};
+
+const fmtBRL = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const pad2 = (n) => String(n).padStart(2, "0");
+
+function fmtElapsed(ms) {
+  if (ms < 0) ms = 0;
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+  return h > 0 ? `${h}h${pad2(m)}m` : `${pad2(m)}:${pad2(ss)}`;
+}
+function statusSince(order) {
+  const last = order.history[order.history.length - 1];
+  return new Date(last ? last.at : order.createdAt).getTime();
+}
+function prepMinutes(order) {
+  const prep = order.history.find((h) => h.status === "preparo");
+  const out = order.history.find((h) => h.status === "saiu");
+  if (!prep || !out) return null;
+  return Math.round((new Date(out.at) - new Date(prep.at)) / 60000);
+}
+
+/* ---------------- relógio + cronômetros ---------------- */
+function tick() {
+  const now = new Date();
+  $("#clock").textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+  $$(".card").forEach((card) => {
+    const since = Number(card.dataset.since);
+    const el = $(".elapsed", card);
+    if (el) el.textContent = fmtElapsed(now.getTime() - since);
+    if (card.dataset.status === "preparo") {
+      card.classList.toggle("alert", now.getTime() - since > PREPARO_ALERT_MS);
+    }
+  });
+}
+setInterval(tick, 1000);
+tick();
+
+/* ---------------- KPIs ---------------- */
+function bump(el) {
+  el.classList.remove("bump");
+  void el.offsetWidth;
+  el.classList.add("bump");
+}
+function setKpi(id, text) {
+  const el = $(id);
+  if (el.textContent !== text) { el.textContent = text; bump(el); }
+}
+function renderKpis() {
+  const k = state.kpis;
+  if (!k) return;
+  setKpi("#kPedidos", String(k.pedidosHoje));
+  setKpi("#kFat", fmtBRL(k.faturamentoCents));
+  setKpi("#kTicket", fmtBRL(k.ticketMedioCents));
+  setKpi("#kPreparo", k.tempoMedioPreparoMin == null ? "–" : `${String(k.tempoMedioPreparoMin).replace(".", ",")} min`);
+  setKpi("#kConn", String(k.conectados));
+}
+
+/* ---------------- pipeline ---------------- */
+function cardEl(order) {
+  const card = document.createElement("article");
+  card.className = "card";
+  card.dataset.id = order.id;
+  card.dataset.status = order.status;
+  card.dataset.since = statusSince(order);
+  if (NEXT[order.status]) card.draggable = true;
+
+  const linesHtml = order.lines
+    .map((l) => `<li><span class="q">${l.qty}×</span><span>${l.name}</span></li>`)
+    .join("");
+
+  let foot = "";
+  if (order.status === "entregue") {
+    const pm = prepMinutes(order);
+    foot = `<div class="card-foot"><span class="total">${fmtBRL(order.totalCents)}</span>
+      <span class="prep-info">${pm != null ? `preparo em ${pm} min` : "concluído"}</span></div>`;
+  } else if (NEXT[order.status]) {
+    foot = `<div class="card-foot"><span class="total">${fmtBRL(order.totalCents)}</span>
+      <button class="btn-cancel" type="button" data-act="cancel">Cancelar</button>
+      <button class="btn-advance" type="button" data-act="advance">${ADVANCE_LABEL[order.status]}</button></div>
+      <form class="cancel-form">
+        <label for="reason-${order.id}">Motivo do cancelamento</label>
+        <div class="cancel-row">
+          <input id="reason-${order.id}" name="reason" type="text" placeholder="Ex.: cliente desistiu" autocomplete="off">
+          <button class="btn-confirm-cancel" type="submit">Confirmar</button>
+        </div>
+        <button class="btn-back" type="button" data-act="back">Voltar</button>
+      </form>`;
+  }
+
+  card.innerHTML = `
+    <div class="card-top">
+      <span class="card-id">#${order.id}</span>
+      <span class="chip ${order.origin === "whatsapp" ? "hot" : ""}">${ORIGIN_LABEL[order.origin] || order.origin}</span>
+      <span class="alert-tag">Preparo demorado</span>
+      <span class="elapsed">00:00</span>
+    </div>
+    <div class="customer">${order.customer}</div>
+    <ul class="lines">${linesHtml}</ul>
+    ${foot}`;
+
+  const adv = $("[data-act='advance']", card);
+  if (adv) adv.addEventListener("click", () => send({ type: "advance", orderId: order.id }));
+  const cancelBtn = $("[data-act='cancel']", card);
+  if (cancelBtn) cancelBtn.addEventListener("click", () => card.classList.add("cancelling"));
+  const backBtn = $("[data-act='back']", card);
+  if (backBtn) backBtn.addEventListener("click", () => card.classList.remove("cancelling"));
+  const form = $(".cancel-form", card);
+  if (form) form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const reason = new FormData(form).get("reason");
+    send({ type: "cancel", orderId: order.id, reason: String(reason || "") });
+  });
+
+  card.addEventListener("dragstart", (e) => {
+    e.dataTransfer.setData("text/plain", String(order.id));
+    e.dataTransfer.effectAllowed = "move";
+  });
+  return card;
+}
+
+function renderPipeline() {
+  const byStatus = { novo: [], preparo: [], saiu: [], entregue: [] };
+  for (const o of state.orders.values()) {
+    if (byStatus[o.status]) byStatus[o.status].push(o);
+  }
+  for (const status of Object.keys(byStatus)) {
+    const body = $(`[data-col="${status}"]`);
+    const list = byStatus[status].sort((a, b) =>
+      status === "entregue"
+        ? statusSince(b) - statusSince(a)
+        : new Date(a.createdAt) - new Date(b.createdAt),
+    );
+    body.innerHTML = "";
+    if (!list.length) {
+      body.innerHTML = `<div class="col-empty">Nenhum pedido aqui</div>`;
+    } else {
+      const show = status === "entregue" ? list.slice(0, 8) : list;
+      for (const o of show) body.appendChild(cardEl(o));
+    }
+    const col = $(`.col[data-status="${status}"]`);
+    $("[data-count]", col).textContent = String(list.length);
+  }
+  tick();
+}
+
+/* arrastar entre colunas (desktop): soltar só vale na próxima etapa */
+$$(".col").forEach((col) => {
+  col.addEventListener("dragover", (e) => {
+    const id = Number(e.dataTransfer.getData("text/plain"));
+    e.preventDefault();
+    col.classList.add("drop-ok");
+  });
+  col.addEventListener("dragleave", () => col.classList.remove("drop-ok"));
+  col.addEventListener("drop", (e) => {
+    e.preventDefault();
+    col.classList.remove("drop-ok");
+    const id = Number(e.dataTransfer.getData("text/plain"));
+    const order = state.orders.get(id);
+    if (order && NEXT[order.status] === col.dataset.status) {
+      send({ type: "advance", orderId: id });
+    }
+  });
+});
+
+/* ---------------- feed ---------------- */
+function renderFeed() {
+  const ul = $("#feedList");
+  ul.innerHTML = "";
+  if (!state.events.length) {
+    ul.innerHTML = `<li class="feed-empty">Nenhum evento ainda.</li>`;
+    return;
+  }
+  for (const ev of state.events.slice(0, 40)) {
+    const li = document.createElement("li");
+    li.className = `feed-item ${ev.kind}`;
+    const t = new Date(ev.at);
+    li.innerHTML = `<i></i><time>${pad2(t.getHours())}:${pad2(t.getMinutes())}</time><p></p>`;
+    $("p", li).textContent = ev.text;
+    ul.appendChild(li);
+  }
+  $("#feedCount").textContent = `${state.events.length} no histórico`;
+}
+
+/* ---------------- gráfico ---------------- */
+function drawChart() {
+  const canvas = $("#chart");
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = 110;
+  if (canvas.width !== Math.round(w * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const { counts, labels } = state.series;
+  if (!counts.length) return;
+  const max = Math.max(...counts, 1);
+  $("#chartPeak").textContent = `pico: ${max}/min`;
+  const gap = 3, bw = (w - gap * (counts.length - 1)) / counts.length;
+  ctx.strokeStyle = "#3a2f26";
+  ctx.beginPath(); ctx.moveTo(0, h - 14.5); ctx.lineTo(w, h - 14.5); ctx.stroke();
+  counts.forEach((v, i) => {
+    const bh = Math.max(2, (v / max) * (h - 34));
+    const x = i * (bw + gap), y = h - 14 - bh;
+    ctx.fillStyle = i === counts.length - 1 ? "#ff7a1a" : "#8a5a2e";
+    if (i === counts.length - 1) ctx.fillStyle = "#ff7a1a";
+    else if (v === max && max > 1) ctx.fillStyle = "#ffb347";
+    ctx.beginPath();
+    ctx.roundRect(x, y, bw, bh, [3, 3, 0, 0]);
+    ctx.fill();
+    if (i % 10 === 0 || i === counts.length - 1) {
+      ctx.fillStyle = "#7d6f5c";
+      ctx.font = "600 9px 'IBM Plex Mono', ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(labels[i] || "", x + bw / 2, h - 2);
+    }
+  });
+}
+window.addEventListener("resize", drawChart);
+setInterval(drawChart, 20000);
+
+/* ---------------- WebSocket ---------------- */
+let ws = null;
+let retryMs = 1000;
+
+function setConn(on, text) {
+  const box = $("#conn");
+  box.className = `conn ${on ? "on" : "off"}`;
+  $("#connText").textContent = text;
+}
+function send(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+}
+function connect() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.addEventListener("open", () => {
+    retryMs = 1000;
+    setConn(true, "Conectado ao vivo");
+  });
+  ws.addEventListener("close", () => {
+    setConn(false, "Reconectando…");
+    setTimeout(connect, retryMs);
+    retryMs = Math.min(retryMs * 1.7, 15000);
+  });
+  ws.addEventListener("error", () => { try { ws.close(); } catch {} });
+  ws.addEventListener("message", (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+    handle(msg);
+  });
+}
+
+function handle(msg) {
+  if (msg.type === "snapshot") {
+    state.orders = new Map(msg.orders.map((o) => [o.id, o]));
+    state.events = msg.events || [];
+    state.kpis = msg.kpis;
+    state.series = msg.series;
+    renderKpis(); renderPipeline(); renderFeed(); drawChart();
+    return;
+  }
+  if (msg.type === "order_created") {
+    state.orders.set(msg.order.id, msg.order);
+    const counts = state.series.counts;
+    if (counts.length) counts[counts.length - 1] += 1;
+    renderPipeline(); drawChart();
+    return;
+  }
+  if (msg.type === "order_updated") {
+    if (msg.order.status === "cancelado") state.orders.delete(msg.order.id);
+    else state.orders.set(msg.order.id, msg.order);
+    renderPipeline();
+    return;
+  }
+  if (msg.type === "event") {
+    state.events.unshift(msg.event);
+    if (state.events.length > 60) state.events.length = 60;
+    renderFeed();
+    return;
+  }
+  if (msg.type === "kpis") {
+    state.kpis = msg.kpis;
+    renderKpis();
+    return;
+  }
+  if (msg.type === "presence") {
+    if (state.kpis) { state.kpis.conectados = msg.clients; renderKpis(); }
+    return;
+  }
+  if (msg.type === "error") {
+    const texts = {
+      pedido_nao_encontrado: "Pedido não encontrado (a tela pode estar desatualizada).",
+      sem_proxima_etapa: "Esse pedido já está na última etapa.",
+      pedido_cancelado: "Pedido já cancelado.",
+      motivo_obrigatorio: "Informe o motivo do cancelamento.",
+      cancelamento_nao_permitido: "Só dá para cancelar pedido novo ou em preparo.",
+    };
+    state.events.unshift({
+      at: new Date().toISOString(), kind: "error",
+      text: texts[msg.error] || `Ação recusada pelo servidor: ${msg.error}`,
+    });
+    renderFeed();
+  }
+}
+
+$("#btnSim").addEventListener("click", () => send({ type: "new_order" }));
+connect();
+</script>
+</body>
+</html>
