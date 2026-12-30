@@ -159,6 +159,44 @@ test("série de pedidos/min tem 30 baldes e conta os pedidos recentes", () => {
   assert.equal(counts.reduce((a, b) => a + b, 0), 2);
 });
 
+test("prune: entregue sai do quadro 10 min após a entrega; KPIs do dia não caem", () => {
+  const c = clock();
+  const s = new OrderStore(c.now, false);
+  const p = s.createOrder([line("bacon-brasa"), line("ovo-caipira")], "app", "P").order;
+  s.advance(p.id); s.advance(p.id); s.advance(p.id); // entregue
+  const antes = s.kpis(0);
+  assert.equal(s.prune().removed.length, 0); // recém-entregue fica
+  c.advanceMin(11);
+  const r = s.prune();
+  assert.equal(r.removed.length, 1);
+  assert.equal(r.removed[0].id, p.id);
+  assert.ok(r.event && /Limpeza automática/.test(r.event.text));
+  assert.equal(s.get(p.id), undefined);
+  const depois = s.kpis(0);
+  assert.equal(depois.pedidosHoje, antes.pedidosHoje);
+  assert.equal(depois.faturamentoCents, antes.faturamentoCents);
+  assert.equal(depois.tempoMedioPreparoMin, antes.tempoMedioPreparoMin);
+});
+
+test("prune: pedido parado some com 45 min; teto do quadro é 36 e o mais novo nunca sai", () => {
+  const c = clock();
+  const s = new OrderStore(c.now, false);
+  const velho = s.createOrder([line("agua")], "app", "Velho").order;
+  c.advanceMin(46);
+  const novo = s.createOrder([line("agua")], "app", "Novo").order;
+  const r = s.prune();
+  assert.ok(r.removed.some((o) => o.id === velho.id));
+  assert.equal(s.get(novo.id)?.customer, "Novo");
+
+  const s2 = new OrderStore(clock().now, false);
+  let ultimo = 0;
+  for (let i = 0; i < 40; i++) ultimo = s2.createOrder([line("agua")], "app", `C${i}`).order.id;
+  s2.prune();
+  const board = s2.list().filter((o) => o.status !== "cancelado");
+  assert.ok(board.length <= 36, `quadro com ${board.length}`);
+  assert.ok(board.some((o) => o.id === ultimo), "o pedido mais novo precisa ficar");
+});
+
 test("gerador aleatório monta pedido válido do cardápio", () => {
   const s = new OrderStore(clock().now, false);
   // rng determinístico (LCG) para o teste não ser flaky
