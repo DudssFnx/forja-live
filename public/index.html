@@ -755,6 +755,11 @@ function handle(msg) {
     renderPipeline();
     return;
   }
+  if (msg.type === "order_removed") {
+    for (const id of msg.orderIds || []) state.orders.delete(id);
+    renderPipeline();
+    return;
+  }
   if (msg.type === "event") {
     state.events.unshift(msg.event);
     if (state.events.length > 60) state.events.length = 60;
