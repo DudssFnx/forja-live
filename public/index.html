@@ -158,6 +158,7 @@
   @keyframes cardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
   .card[draggable="true"]{cursor:grab}
   .card.alert{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+  .card.just-in{border-color:var(--ember);box-shadow:0 0 0 1px var(--ember),0 0 22px rgba(255,122,26,.25)}
   .card-top{display:flex;align-items:center;gap:8px}
   .card-id{font-family:var(--font-title);font-weight:900;font-size:1.12rem;letter-spacing:.01em}
   .chip{
@@ -443,6 +444,10 @@ function renderKpis() {
    pipeline (pedido novo/atualização não pode fechar o motivo digitado). */
 const cancelState = new Map(); // orderId -> { reason }
 let cancelFocusId = null;
+/* Pedido recém-criado ganha destaque temporário; se veio do botão
+   "Simular pedido", a tela rola até ele e mostra a aba dele. */
+let justIn = { id: null, until: 0 };
+let manualPending = false;
 
 function cardEl(order) {
   const card = document.createElement("article");
@@ -450,6 +455,7 @@ function cardEl(order) {
   card.dataset.id = order.id;
   card.dataset.status = order.status;
   card.dataset.since = statusSince(order);
+  if (justIn.id === order.id && Date.now() < justIn.until) card.classList.add("just-in");
   if (NEXT[order.status]) card.draggable = true;
 
   const linesHtml = order.lines
@@ -728,8 +734,19 @@ function handle(msg) {
     state.orders.set(msg.order.id, msg.order);
     const counts = state.series.counts;
     if (counts.length) counts[counts.length - 1] += 1;
+    justIn = { id: msg.order.id, until: Date.now() + 4000 };
     renderPipeline(); drawChart();
     pingStage(msg.order.status);
+    if (manualPending) {
+      manualPending = false;
+      setStage(msg.order.status);
+      const card = $(`.card[data-id="${msg.order.id}"]`);
+      if (card) setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+      const btn = $("#btnSim");
+      const original = "Simular pedido";
+      btn.textContent = `Pedido #${msg.order.id} criado — está na aba Novo`;
+      setTimeout(() => { btn.textContent = original; }, 2600);
+    }
     return;
   }
   if (msg.type === "order_updated") {
@@ -769,7 +786,11 @@ function handle(msg) {
   }
 }
 
-$("#btnSim").addEventListener("click", () => send({ type: "new_order" }));
+$("#btnSim").addEventListener("click", () => {
+  manualPending = true;
+  setTimeout(() => { manualPending = false; }, 5000);
+  send({ type: "new_order" });
+});
 connect();
 </script>
 </body>
