@@ -439,6 +439,11 @@ function renderKpis() {
 }
 
 /* ---------------- pipeline ---------------- */
+/* Estado do formulário de cancelamento: sobrevive à re-renderização do
+   pipeline (pedido novo/atualização não pode fechar o motivo digitado). */
+const cancelState = new Map(); // orderId -> { reason }
+let cancelFocusId = null;
+
 function cardEl(order) {
   const card = document.createElement("article");
   card.className = "card";
@@ -484,13 +489,30 @@ function cardEl(order) {
   const adv = $("[data-act='advance']", card);
   if (adv) adv.addEventListener("click", () => send({ type: "advance", orderId: order.id }));
   const cancelBtn = $("[data-act='cancel']", card);
-  if (cancelBtn) cancelBtn.addEventListener("click", () => card.classList.add("cancelling"));
-  const backBtn = $("[data-act='back']", card);
-  if (backBtn) backBtn.addEventListener("click", () => card.classList.remove("cancelling"));
   const form = $(".cancel-form", card);
+  const reasonInput = form ? $("input", form) : null;
+  const saved = cancelState.get(order.id);
+  if (saved && form) {
+    card.classList.add("cancelling");
+    if (reasonInput) reasonInput.value = saved.reason;
+  }
+  if (cancelBtn) cancelBtn.addEventListener("click", () => {
+    cancelState.set(order.id, { reason: reasonInput ? reasonInput.value : "" });
+    card.classList.add("cancelling");
+    if (reasonInput) reasonInput.focus();
+  });
+  if (reasonInput) reasonInput.addEventListener("input", () => {
+    cancelState.set(order.id, { reason: reasonInput.value });
+  });
+  const backBtn = $("[data-act='back']", card);
+  if (backBtn) backBtn.addEventListener("click", () => {
+    cancelState.delete(order.id);
+    card.classList.remove("cancelling");
+  });
   if (form) form.addEventListener("submit", (e) => {
     e.preventDefault();
     const reason = new FormData(form).get("reason");
+    cancelState.delete(order.id);
     send({ type: "cancel", orderId: order.id, reason: String(reason || "") });
   });
 
@@ -502,6 +524,16 @@ function cardEl(order) {
 }
 
 function renderPipeline() {
+  // Se o usuário está digitando o motivo, lembra qual campo tinha o foco
+  const ae = document.activeElement;
+  cancelFocusId = ae && ae.matches && ae.matches(".cancel-row input")
+    ? Number(ae.closest(".card")?.dataset.id) || null
+    : null;
+  // Limpa estados de cancelamento de pedidos que saíram ou não aceitam mais
+  for (const id of [...cancelState.keys()]) {
+    const o = state.orders.get(id);
+    if (!o || (o.status !== "novo" && o.status !== "preparo")) cancelState.delete(id);
+  }
   const byStatus = { novo: [], preparo: [], saiu: [], entregue: [] };
   for (const o of state.orders.values()) {
     if (byStatus[o.status]) byStatus[o.status].push(o);
@@ -524,6 +556,17 @@ function renderPipeline() {
     $("[data-count]", col).textContent = String(list.length);
     const tabCount = $(`[data-tab-count="${status}"]`);
     if (tabCount) tabCount.textContent = String(list.length);
+  }
+  // Devolve o foco ao campo de motivo que estava aberto antes da atualização
+  if (cancelFocusId != null) {
+    const card = $(`.card[data-id="${cancelFocusId}"]`);
+    const inp = card ? $(".cancel-row input", card) : null;
+    if (inp) {
+      inp.focus();
+      const end = inp.value.length;
+      try { inp.setSelectionRange(end, end); } catch {}
+    }
+    cancelFocusId = null;
   }
   tick();
 }
