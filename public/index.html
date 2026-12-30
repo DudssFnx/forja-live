@@ -448,6 +448,14 @@ let cancelFocusId = null;
    "Simular pedido", a tela rola até ele e mostra a aba dele. */
 let justIn = { id: null, until: 0 };
 let manualPending = false;
+/* Ao avançar um pedido (botão ou arrastar), a tela SEGUE o pedido:
+   troca para a aba da nova etapa, rola até o card e destaca. */
+let followId = null;
+function followOrder(id, status) {
+  setStage(status);
+  const card = $(`.card[data-id="${id}"]`);
+  if (card) setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+}
 
 function cardEl(order) {
   const card = document.createElement("article");
@@ -493,7 +501,11 @@ function cardEl(order) {
     ${foot}`;
 
   const adv = $("[data-act='advance']", card);
-  if (adv) adv.addEventListener("click", () => send({ type: "advance", orderId: order.id }));
+  if (adv) adv.addEventListener("click", () => {
+    followId = order.id;
+    setTimeout(() => { if (followId === order.id) followId = null; }, 5000);
+    send({ type: "advance", orderId: order.id });
+  });
   const cancelBtn = $("[data-act='cancel']", card);
   const form = $(".cancel-form", card);
   const reasonInput = form ? $("input", form) : null;
@@ -626,6 +638,8 @@ $$(".col").forEach((col) => {
     const id = Number(e.dataTransfer.getData("text/plain"));
     const order = state.orders.get(id);
     if (order && NEXT[order.status] === col.dataset.status) {
+      followId = id;
+      setTimeout(() => { if (followId === id) followId = null; }, 5000);
       send({ type: "advance", orderId: id });
     }
   });
@@ -750,9 +764,17 @@ function handle(msg) {
     return;
   }
   if (msg.type === "order_updated") {
+    const follow = followId === msg.order.id && msg.order.status !== "cancelado";
     if (msg.order.status === "cancelado") state.orders.delete(msg.order.id);
-    else { state.orders.set(msg.order.id, msg.order); pingStage(msg.order.status); }
+    else state.orders.set(msg.order.id, msg.order);
+    if (follow) justIn = { id: msg.order.id, until: Date.now() + 4000 };
     renderPipeline();
+    if (follow) {
+      followId = null;
+      followOrder(msg.order.id, msg.order.status);
+    } else if (msg.order.status !== "cancelado") {
+      pingStage(msg.order.status);
+    }
     return;
   }
   if (msg.type === "order_removed") {
