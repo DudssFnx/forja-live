@@ -25,7 +25,7 @@
     --font-mono:"IBM Plex Mono",ui-monospace,"SF Mono",SFMono-Regular,Consolas,"Liberation Mono",monospace;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html{scrollbar-color:var(--line) var(--base)}
+  html{scrollbar-color:var(--line) var(--base);-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body{
     background:var(--base);
     color:var(--text);
@@ -125,6 +125,7 @@
   #chart{width:100%;height:110px;display:block}
 
   /* ---------- pipeline ---------- */
+  .stage-tabs,.stage-hint{display:none}
   .pipeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
   .col{
     background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
@@ -249,11 +250,38 @@
   @media (max-width:760px){
     header{padding:13px 14px}
     .kpis,.layout{padding-left:14px;padding-right:14px}
-    .pipeline{
-      display:flex;overflow-x:auto;scroll-snap-type:x mandatory;
-      padding-bottom:8px;margin:0 -14px;padding-left:14px;padding-right:14px;
+    /* Etapas por abas: uma coluna por vez, largura cheia, sem rolagem lateral */
+    .stage-tabs{
+      display:flex;gap:6px;position:sticky;top:8px;z-index:30;
+      background:var(--base);padding:6px 0 2px;
     }
-    .col{flex:0 0 84%;scroll-snap-align:start;min-height:260px}
+    .stage-tabs button{
+      flex:1;position:relative;display:flex;align-items:center;justify-content:center;gap:6px;
+      background:var(--panel);border:1px solid var(--line);color:var(--muted);
+      border-radius:999px;padding:9px 2px;min-height:44px;cursor:pointer;
+      font:inherit;font-size:.8rem;font-weight:800;letter-spacing:.02em;
+      transition:background 180ms,color 180ms,border-color 180ms;
+    }
+    .stage-tabs button span{
+      font-family:var(--font-mono);font-size:.74rem;font-weight:600;
+      background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:0 7px;
+    }
+    .stage-tabs button.active{background:var(--ember);border-color:var(--ember);color:#171310}
+    .stage-tabs button.active span{background:rgba(23,19,16,.16);border-color:transparent;color:#171310}
+    .stage-tabs .tab-ping{
+      display:none;position:absolute;top:6px;right:10px;width:8px;height:8px;border-radius:50%;
+      background:var(--ember-soft);
+    }
+    .stage-tabs button.ping .tab-ping{display:block;animation:bump 600ms cubic-bezier(.22,1,.36,1) 2}
+    .stage-hint{
+      display:block;color:var(--faint);font-size:.74rem;font-weight:600;
+      margin:2px 0 10px;text-align:center;
+    }
+    .pipeline{display:block}
+    .col{display:none;min-height:0}
+    .col.mobile-active{display:flex}
+    .card{padding:11px 12px 10px}
+    .card-id{font-size:1.02rem}
     .clock{font-size:1.2rem}
     .btn-sim{width:100%}
     .head-right{width:100%}
@@ -300,6 +328,14 @@
       </div>
       <canvas id="chart" height="110"></canvas>
     </section>
+
+    <nav class="stage-tabs" id="stageTabs" aria-label="Etapas do pipeline">
+      <button type="button" data-stage="novo" class="active">Novo <span data-tab-count="novo">0</span><i class="tab-ping" aria-hidden="true"></i></button>
+      <button type="button" data-stage="preparo">Preparo <span data-tab-count="preparo">0</span><i class="tab-ping" aria-hidden="true"></i></button>
+      <button type="button" data-stage="saiu">Saiu <span data-tab-count="saiu">0</span><i class="tab-ping" aria-hidden="true"></i></button>
+      <button type="button" data-stage="entregue">Entregue <span data-tab-count="entregue">0</span><i class="tab-ping" aria-hidden="true"></i></button>
+    </nav>
+    <p class="stage-hint" aria-hidden="true">Toque numa etapa ou deslize o quadro para ver as outras etapas</p>
 
     <section class="pipeline" id="pipeline" aria-label="Pipeline de pedidos">
       <div class="col" data-status="novo">
@@ -486,9 +522,46 @@ function renderPipeline() {
     }
     const col = $(`.col[data-status="${status}"]`);
     $("[data-count]", col).textContent = String(list.length);
+    const tabCount = $(`[data-tab-count="${status}"]`);
+    if (tabCount) tabCount.textContent = String(list.length);
   }
   tick();
 }
+
+/* -------- etapas no celular: abas + deslize (desktop ignora) -------- */
+const STAGE_ORDER = ["novo", "preparo", "saiu", "entregue"];
+let activeStage = "novo";
+function setStage(stage) {
+  if (!STAGE_ORDER.includes(stage)) return;
+  activeStage = stage;
+  $$(".col").forEach((c) => c.classList.toggle("mobile-active", c.dataset.status === stage));
+  $$("#stageTabs button").forEach((b) => {
+    const on = b.dataset.stage === stage;
+    b.classList.toggle("active", on);
+    if (on) b.classList.remove("ping");
+  });
+}
+$$("#stageTabs button").forEach((b) => b.addEventListener("click", () => setStage(b.dataset.stage)));
+function pingStage(stage) {
+  if (!stage || stage === activeStage) return;
+  const b = $(`#stageTabs button[data-stage="${stage}"]`);
+  if (b) b.classList.add("ping");
+}
+let touchX = null;
+const pipelineEl = $("#pipeline");
+pipelineEl.addEventListener("touchstart", (e) => {
+  touchX = e.target.closest("button,input,form,a") ? null : e.changedTouches[0].clientX;
+}, { passive: true });
+pipelineEl.addEventListener("touchend", (e) => {
+  if (touchX == null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  touchX = null;
+  if (Math.abs(dx) < 56) return;
+  const i = STAGE_ORDER.indexOf(activeStage);
+  const next = dx < 0 ? STAGE_ORDER[i + 1] : STAGE_ORDER[i - 1];
+  if (next) setStage(next);
+}, { passive: true });
+setStage("novo");
 
 /* arrastar entre colunas (desktop): soltar só vale na próxima etapa */
 $$(".col").forEach((col) => {
@@ -613,11 +686,12 @@ function handle(msg) {
     const counts = state.series.counts;
     if (counts.length) counts[counts.length - 1] += 1;
     renderPipeline(); drawChart();
+    pingStage(msg.order.status);
     return;
   }
   if (msg.type === "order_updated") {
     if (msg.order.status === "cancelado") state.orders.delete(msg.order.id);
-    else state.orders.set(msg.order.id, msg.order);
+    else { state.orders.set(msg.order.id, msg.order); pingStage(msg.order.status); }
     renderPipeline();
     return;
   }
