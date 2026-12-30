@@ -67,6 +67,17 @@ Variáveis de ambiente (ver `.env.example`):
   preparo e sair para entrega.
 - Estado em memória (v1): reiniciar o servidor zera tudo e recarrega o
   seed de demonstração (12 pedidos espalhados pelo pipeline).
+- **Limite do quadro** (o quadro não cresce sem fim): pedido entregue
+  sai 10 min após a entrega (ficam só os 8 entregues mais recentes);
+  qualquer pedido some com 45 min de vida; o quadro visível tem no
+  máximo 36 pedidos (saem os mais antigos, nunca o mais novo). A
+  limpeza roda a cada ação e a cada 30s, avisa as telas com
+  `order_removed` e aparece no feed. Os KPIs do dia são contadores
+  cumulativos: limpar o quadro não derruba pedidos/faturamento do dia.
+- No celular (≤760px), o pipeline vira **abas de etapa** (Novo ·
+  Preparo · Saiu · Entregue, com contadores): uma etapa por vez em
+  largura cheia, troca por toque na aba ou deslize sobre o quadro, e
+  ponto pulsante na aba que recebeu novidade.
 
 ## Stack
 
