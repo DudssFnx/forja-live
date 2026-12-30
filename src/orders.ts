@@ -12,6 +12,14 @@
 //   tempoMedioPreparoMin ... média, nos pedidos entregues, do tempo entre
 //                    entrar em "preparo" e entrar em "saiu" (minutos)
 //   conectados ..... nº de telas WS conectadas (informado pelo servidor)
+//   Os KPIs do dia são CONTADORES cumulativos da store: a limpeza do
+//   quadro (prune) remove pedidos antigos da tela sem derrubar os
+//   números do dia.
+//
+// Limites do quadro (prune): o quadro não cresce sem fim. Pedido
+// entregue sai 10 min depois da entrega (e só os 8 mais recentes ficam);
+// qualquer pedido some com 45 min de vida; o quadro visível tem no
+// máximo 36 pedidos (saem os mais antigos primeiro, nunca o mais novo).
 
 import { MENU, menuById, type MenuItem } from "./menu.js";
 
@@ -85,16 +93,53 @@ const ORIGINS: OrderOrigin[] = ["app", "whatsapp", "balcao"];
 
 const MAX_EVENTS = 60;
 
+export const LIMITS = {
+  boardMax: 36, // pedidos visíveis (não cancelados) no quadro
+  deliveredKeep: 8, // entregues recentes que permanecem no quadro
+  deliveredTtlMs: 10 * 60_000, // entregue sai 10 min após a entrega
+  staleTtlMs: 45 * 60_000, // qualquer pedido some com 45 min de vida
+  cancelledKeep: 10, // cancelados guardados no histórico interno
+};
+
 export class OrderStore {
   private orders: Order[] = [];
   private events: FeedEvent[] = [];
   private nextId: number;
   private readonly now: () => Date;
+  // Contadores cumulativos do dia (não caem quando o prune limpa o quadro)
+  private createdTodayCount = 0;
+  private validTodayCount = 0;
+  private faturamentoTodayCents = 0;
+  private prepDurationsMin: number[] = [];
 
   constructor(now: () => Date = () => new Date(), seed = true, firstId = 1041) {
     this.now = now;
     this.nextId = firstId;
     if (seed) this.seed();
+    this.initCounters();
+  }
+
+  /** Inicializa os contadores do dia a partir dos pedidos presentes (seed). */
+  private initCounters(): void {
+    const today = this.now().toDateString();
+    const todays = this.orders.filter(
+      (o) => new Date(o.createdAt).toDateString() === today,
+    );
+    this.createdTodayCount = todays.length;
+    const validos = todays.filter((o) => o.status !== "cancelado");
+    this.validTodayCount = validos.length;
+    this.faturamentoTodayCents = validos.reduce((s, o) => s + o.totalCents, 0);
+    this.prepDurationsMin = [];
+    for (const o of todays) {
+      if (o.status !== "entregue") continue;
+      const prep = o.history.find((h) => h.status === "preparo");
+      const out = o.history.find((h) => h.status === "saiu");
+      if (prep && out) {
+        this.prepDurationsMin.push(
+          (new Date(out.at).getTime() - new Date(prep.at).getTime()) / 60_000,
+        );
+      }
+    }
   }
 
   // ------------------------------------------------------------ consultas
@@ -130,29 +175,19 @@ export class OrderStore {
   }
 
   kpis(conectados: number): Kpis {
-    const today = this.now().toDateString();
-    const todays = this.orders.filter(
-      (o) => new Date(o.createdAt).toDateString() === today,
-    );
-    const validos = todays.filter((o) => o.status !== "cancelado");
-    const faturamento = validos.reduce((s, o) => s + o.totalCents, 0);
-
-    const prepTimes: number[] = [];
-    for (const o of todays) {
-      if (o.status !== "entregue") continue;
-      const prep = o.history.find((h) => h.status === "preparo");
-      const out = o.history.find((h) => h.status === "saiu");
-      if (prep && out) {
-        prepTimes.push((new Date(out.at).getTime() - new Date(prep.at).getTime()) / 60_000);
-      }
-    }
-
+    const faturamento = this.faturamentoTodayCents;
     return {
-      pedidosHoje: todays.length,
+      pedidosHoje: this.createdTodayCount,
       faturamentoCents: faturamento,
-      ticketMedioCents: validos.length ? Math.round(faturamento / validos.length) : 0,
-      tempoMedioPreparoMin: prepTimes.length
-        ? Math.round((prepTimes.reduce((a, b) => a + b, 0) / prepTimes.length) * 10) / 10
+      ticketMedioCents: this.validTodayCount
+        ? Math.round(faturamento / this.validTodayCount)
+        : 0,
+      tempoMedioPreparoMin: this.prepDurationsMin.length
+        ? Math.round(
+            (this.prepDurationsMin.reduce((a, b) => a + b, 0) /
+              this.prepDurationsMin.length) *
+              10,
+          ) / 10
         : null,
       conectados,
       emPreparo: this.orders.filter((o) => o.status === "preparo").length,
@@ -194,6 +229,9 @@ export class OrderStore {
       history: [{ status: "novo", at: at.toISOString() }],
     };
     this.orders.push(order);
+    this.createdTodayCount += 1;
+    this.validTodayCount += 1;
+    this.faturamentoTodayCents += total;
     const event = this.pushEvent({
       at: at.toISOString(),
       kind: "created",
@@ -239,6 +277,14 @@ export class OrderStore {
     const at = this.now();
     order.status = next;
     order.history.push({ status: next, at: at.toISOString() });
+    if (next === "saiu") {
+      const prep = order.history.find((h) => h.status === "preparo");
+      if (prep) {
+        this.prepDurationsMin.push(
+          (at.getTime() - new Date(prep.at).getTime()) / 60_000,
+        );
+      }
+    }
     const event = this.pushEvent({
       at: at.toISOString(),
       kind: "advanced",
@@ -264,6 +310,8 @@ export class OrderStore {
     const at = this.now();
     order.status = "cancelado";
     order.history.push({ status: "cancelado", at: at.toISOString(), reason: motivo });
+    this.validTodayCount -= 1;
+    this.faturamentoTodayCents -= order.totalCents;
     const event = this.pushEvent({
       at: at.toISOString(),
       kind: "cancelled",
@@ -271,6 +319,74 @@ export class OrderStore {
       text: `Pedido #${order.id} cancelado: ${motivo}`,
     });
     return { ok: true, order, event };
+  }
+
+  /**
+   * Limpeza do quadro: remove pedidos antigos para a tela nunca crescer
+   * sem fim. Os KPIs do dia NÃO mudam (são contadores cumulativos).
+   * Retorna os pedidos removidos e, se houve remoção, um evento de feed.
+   */
+  prune(): { removed: Order[]; event: FeedEvent | null } {
+    const nowMs = this.now().getTime();
+    const removed: Order[] = [];
+    const drop = (o: Order) => removed.push(o);
+
+    const deliveredAt = (o: Order) =>
+      new Date(o.history[o.history.length - 1].at).getTime();
+
+    // 1) Entregues: TTL de 10 min após a entrega + só os 8 mais recentes
+    const delivered = this.orders
+      .filter((o) => o.status === "entregue")
+      .sort((a, b) => deliveredAt(a) - deliveredAt(b));
+    for (const o of delivered) {
+      if (nowMs - deliveredAt(o) > LIMITS.deliveredTtlMs) drop(o);
+    }
+    const deliveredAlive = delivered.filter((o) => !removed.includes(o));
+    for (const o of deliveredAlive.slice(0, Math.max(0, deliveredAlive.length - LIMITS.deliveredKeep))) {
+      drop(o);
+    }
+
+    // 2) Qualquer pedido (não cancelado) com mais de 45 min de vida
+    for (const o of this.orders) {
+      if (o.status === "cancelado" || removed.includes(o)) continue;
+      if (nowMs - new Date(o.createdAt).getTime() > LIMITS.staleTtlMs) drop(o);
+    }
+
+    // 3) Teto do quadro: saem os mais antigos (entregues primeiro); nunca o mais novo
+    let board = this.orders.filter((o) => o.status !== "cancelado" && !removed.includes(o));
+    if (board.length > LIMITS.boardMax) {
+      const newestId = Math.max(...board.map((o) => o.id));
+      const candidates = board
+        .filter((o) => o.id !== newestId)
+        .sort((a, b) => {
+          const rank = (s: OrderStatus) => (s === "entregue" ? 0 : 1);
+          return rank(a.status) - rank(b.status) || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        });
+      for (const o of candidates) {
+        if (board.length <= LIMITS.boardMax) break;
+        drop(o);
+        board = board.filter((b) => b !== o);
+      }
+    }
+
+    // 4) Cancelados: guarda só os 10 mais recentes no histórico interno
+    const cancelled = this.orders
+      .filter((o) => o.status === "cancelado")
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    for (const o of cancelled.slice(LIMITS.cancelledKeep)) drop(o);
+
+    if (!removed.length) return { removed, event: null };
+    const removedSet = new Set(removed);
+    this.orders = this.orders.filter((o) => !removedSet.has(o));
+    const event = this.pushEvent({
+      at: this.now().toISOString(),
+      kind: "system",
+      text:
+        removed.length === 1
+          ? `Limpeza automática: pedido #${removed[0].id} saiu do quadro`
+          : `Limpeza automática: ${removed.length} pedidos antigos saíram do quadro`,
+    });
+    return { removed, event };
   }
 
   // ------------------------------------------------------------ internos

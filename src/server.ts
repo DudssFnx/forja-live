@@ -66,6 +66,15 @@ export function buildApp(opts: BuildOptions = {}): BuiltApp {
     broadcastKpis();
   }
 
+  /** Limpeza do quadro: avisa as telas dos pedidos que saíram. */
+  function runPrune(): void {
+    const { removed, event } = store.prune();
+    if (!removed.length) return;
+    broadcast({ type: "order_removed", orderIds: removed.map((o) => o.id) });
+    if (event) broadcast({ type: "event", event });
+    broadcastKpis();
+  }
+
   // ------------------------------------------------------------ HTTP
 
   app.get("/api/health", async () => ({
@@ -115,6 +124,7 @@ export function buildApp(opts: BuildOptions = {}): BuiltApp {
         broadcast({ type: "order_updated", order: r.order });
         broadcast({ type: "event", event: r.event });
         broadcastKpis();
+        runPrune();
         return;
       }
 
@@ -127,6 +137,7 @@ export function buildApp(opts: BuildOptions = {}): BuiltApp {
         broadcast({ type: "order_updated", order: r.order });
         broadcast({ type: "event", event: r.event });
         broadcastKpis();
+        runPrune();
         return;
       }
 
@@ -135,6 +146,7 @@ export function buildApp(opts: BuildOptions = {}): BuiltApp {
         broadcast({ type: "order_created", order });
         broadcast({ type: "event", event });
         broadcastKpis();
+        runPrune();
         return;
       }
 
@@ -161,14 +173,20 @@ export function buildApp(opts: BuildOptions = {}): BuiltApp {
       broadcast({ type: "order_created", order });
       broadcast({ type: "event", event });
       broadcastKpis();
+      runPrune();
       scheduleSim();
     }, delay);
     simTimer.unref?.();
   }
 
+  // Limpeza periódica (TTL dos entregues/antigos vale mesmo sem ação nova)
+  const pruneTimer = setInterval(runPrune, 30_000);
+  pruneTimer.unref?.();
+
   app.addHook("onClose", async () => {
     stopped = true;
     if (simTimer) clearTimeout(simTimer);
+    clearInterval(pruneTimer);
     for (const ws of clients) ws.terminate();
     await new Promise<void>((resolve) => wss.close(() => resolve()));
   });
