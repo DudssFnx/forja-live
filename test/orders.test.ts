@@ -197,6 +197,22 @@ test("prune: pedido parado some com 45 min; teto do quadro é 36 e o mais novo n
   assert.ok(board.some((o) => o.id === ultimo), "o pedido mais novo precisa ficar");
 });
 
+test("equipe simulada: advanceRandom respeita os 15s na etapa e avança o resto", () => {
+  const c = clock();
+  const store = new OrderStore(c.now, false);
+  const lines = [
+    { itemId: "forja-classico", name: "Forja Clássico", qty: 1, unitPriceCents: 3200 },
+  ];
+  const { order } = store.createOrder(lines, "app", "Recém-chegado");
+  // acabou de entrar: novo demais para a equipe simulada mexer
+  assert.equal(store.advanceRandom(() => 0), null);
+  c.advanceMin(1);
+  const adv = store.advanceRandom(() => 0);
+  assert.ok(adv);
+  assert.equal(adv.order.id, order.id);
+  assert.equal(adv.order.status, "preparo");
+});
+
 test("gerador aleatório monta pedido válido do cardápio", () => {
   const s = new OrderStore(clock().now, false);
   // rng determinístico (LCG) para o teste não ser flaky
