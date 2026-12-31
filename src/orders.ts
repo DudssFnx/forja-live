@@ -65,6 +65,7 @@ export interface Kpis {
   conectados: number;
   emPreparo: number;
   aguardando: number;
+  canceladosHoje: number;
 }
 
 export type StoreResult =
@@ -109,6 +110,7 @@ export class OrderStore {
   // Contadores cumulativos do dia (não caem quando o prune limpa o quadro)
   private createdTodayCount = 0;
   private validTodayCount = 0;
+  private cancelledTodayCount = 0;
   private faturamentoTodayCents = 0;
   private prepDurationsMin: number[] = [];
 
@@ -128,6 +130,7 @@ export class OrderStore {
   private initCounters(): void {
     const todays = this.orders;
     this.createdTodayCount = todays.length;
+    this.cancelledTodayCount = todays.filter((o) => o.status === "cancelado").length;
     const validos = todays.filter((o) => o.status !== "cancelado");
     this.validTodayCount = validos.length;
     this.faturamentoTodayCents = validos.reduce((s, o) => s + o.totalCents, 0);
@@ -194,6 +197,7 @@ export class OrderStore {
       conectados,
       emPreparo: this.orders.filter((o) => o.status === "preparo").length,
       aguardando: this.orders.filter((o) => o.status === "novo").length,
+      canceladosHoje: this.cancelledTodayCount,
     };
   }
 
@@ -333,6 +337,7 @@ export class OrderStore {
     order.history.push({ status: "cancelado", at: at.toISOString(), reason: motivo });
     this.validTodayCount -= 1;
     this.faturamentoTodayCents -= order.totalCents;
+    this.cancelledTodayCount += 1;
     const event = this.pushEvent({
       at: at.toISOString(),
       kind: "cancelled",
