@@ -119,12 +119,14 @@ export class OrderStore {
     this.initCounters();
   }
 
-  /** Inicializa os contadores do dia a partir dos pedidos presentes (seed). */
+  /**
+   * Inicializa os contadores a partir dos pedidos presentes (seed).
+   * Conta tudo que está no quadro na subida do servidor, sem filtro de
+   * data: o seed é gerado minutos antes do boot e, perto da meia-noite,
+   * o filtro por "hoje" zeraria KPIs de um quadro cheio.
+   */
   private initCounters(): void {
-    const today = this.now().toDateString();
-    const todays = this.orders.filter(
-      (o) => new Date(o.createdAt).toDateString() === today,
-    );
+    const todays = this.orders;
     this.createdTodayCount = todays.length;
     const validos = todays.filter((o) => o.status !== "cancelado");
     this.validTodayCount = validos.length;
