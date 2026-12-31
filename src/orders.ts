@@ -301,6 +301,25 @@ export class OrderStore {
     return { ok: true, order, event };
   }
 
+  /**
+   * Avança um pedido ativo aleatório (equipe simulada da demonstração).
+   * Só pega pedidos há mais de 15s na etapa — nada voa instantaneamente.
+   */
+  advanceRandom(
+    rng: () => number = Math.random,
+  ): Extract<StoreResult, { ok: true }> | null {
+    const nowMs = this.now().getTime();
+    const active = this.orders.filter(
+      (o) =>
+        (o.status === "novo" || o.status === "preparo" || o.status === "saiu") &&
+        nowMs - new Date(o.history[o.history.length - 1].at).getTime() > 15_000,
+    );
+    if (!active.length) return null;
+    const pick = active[Math.floor(rng() * active.length)];
+    const res = this.advance(pick.id);
+    return res.ok ? res : null;
+  }
+
   cancel(id: number, reason: string): StoreResult {
     const order = this.get(id);
     if (!order) return { ok: false, error: "pedido_nao_encontrado" };
