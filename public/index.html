@@ -1007,6 +1007,7 @@ $("#ofSubmit").addEventListener("click", () => {
   const customer = $("#ofCustomer").value.trim();
   const lines = [...formQty.entries()].map(([itemId, qty]) => ({ itemId, qty }));
   const err = $("#ofError");
+  if (!wsOpen) { err.textContent = "Sem conexão agora — espera aparecer “Conectado ao vivo” e tenta de novo."; return; }
   if (!customer) { err.textContent = "Coloca o nome do cliente ou a mesa."; $("#ofCustomer").focus(); return; }
   if (!lines.length) { err.textContent = "Escolhe pelo menos 1 item."; return; }
   err.textContent = "";
@@ -1022,6 +1023,7 @@ $("#ofSubmit").addEventListener("click", () => {
 
 /* ---------------- WebSocket ---------------- */
 let ws = null;
+let wsOpen = false;
 let retryMs = 1000;
 
 function setConn(on, text) {
@@ -1037,9 +1039,11 @@ function connect() {
   ws = new WebSocket(`${proto}//${location.host}/ws`);
   ws.addEventListener("open", () => {
     retryMs = 1000;
+    wsOpen = true;
     setConn(true, "Conectado ao vivo");
   });
   ws.addEventListener("close", () => {
+    wsOpen = false;
     setConn(false, "Reconectando…");
     setTimeout(connect, retryMs);
     retryMs = Math.min(retryMs * 1.7, 15000);
