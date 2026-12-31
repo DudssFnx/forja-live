@@ -50,8 +50,10 @@ Variáveis de ambiente (ver `.env.example`):
 - **Alerta visual** — pedido em preparo há mais de 12 min ganha destaque
   vermelho
 - **Feed de eventos** — tudo que acontece, em ordem, em todas as telas
-- **Gerador automático** — um pedido novo a cada 8–20s (mais o botão
-  **Simular pedido** para injetar na hora)
+- **Gerador automático + equipe simulada** — um pedido novo a cada
+  8–20s e avanços automáticos de pedidos parados (mais de 15s na
+  etapa), para o quadro andar sozinho numa demonstração sem cliques
+  (mais o botão **Simular pedido** para injetar na hora)
 - **Pedido manual** — formulário (cliente, origem, itens do cardápio com
   quantidades e total ao vivo); o servidor remonta as linhas pelo
   cardápio dele (`GET /api/menu`) e ignora preço vindo do cliente
