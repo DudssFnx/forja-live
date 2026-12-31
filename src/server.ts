@@ -228,6 +228,16 @@ export function buildApp(opts: BuildOptions = {}): BuiltApp {
       const { order, event } = store.createRandomOrder();
       broadcast({ type: "order_created", order });
       broadcast({ type: "event", event });
+      // Equipe simulada: sem ninguém clicando, o quadro precisa andar
+      // sozinho — senão vira um mural de pedidos "Novo" parados.
+      const advances = 1 + (Math.random() < 0.5 ? 1 : 0);
+      for (let i = 0; i < advances; i++) {
+        const adv = store.advanceRandom();
+        if (adv) {
+          broadcast({ type: "order_updated", order: adv.order });
+          broadcast({ type: "event", event: adv.event });
+        }
+      }
       broadcastKpis();
       runPrune();
       scheduleSim();
