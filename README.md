@@ -52,6 +52,20 @@ Variáveis de ambiente (ver `.env.example`):
 - **Feed de eventos** — tudo que acontece, em ordem, em todas as telas
 - **Gerador automático** — um pedido novo a cada 8–20s (mais o botão
   **Simular pedido** para injetar na hora)
+- **Pedido manual** — formulário (cliente, origem, itens do cardápio com
+  quantidades e total ao vivo); o servidor remonta as linhas pelo
+  cardápio dele (`GET /api/menu`) e ignora preço vindo do cliente
+- **Modo TV** — telão da cozinha em tela cheia: fonte gigante, só
+  pipeline/KPIs/pressão, pensado para a TV da parede
+- **Sino de pedido novo** — toque WebAudio a cada pedido que entra
+  (botão de som no cabeçalho; o navegador libera o áudio no 1º toque)
+- **Pressão da cozinha** — pedidos em aberto viram um medidor único
+  (tranquila → no ritmo → aquecida → sufoco)
+- **Semáforo + barra de tempo por card** — a barrinha enche com o tempo
+  na etapa (orçamentos: novo 8 min, preparo 12, saiu 20) e o card
+  avermelha ao estourar
+- **Card que voa** — ao avançar, o card se move animado até a nova
+  coluna (FLIP); no celular, a tela segue o pedido até a aba da etapa
 - **Reconexão automática** — se a conexão cai, o cliente reconecta com
   backoff e ressincroniza pelo snapshot
 
