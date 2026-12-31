@@ -7,16 +7,17 @@
 <meta name="description" content="Dashboard de pedidos em tempo real da Forja Burger (demonstração): pipeline ao vivo via WebSocket.">
 <style>
   :root{
-    --base:#171310;
-    --panel:#221b16;
-    --panel-2:#2a211a;
-    --panel-3:#332920;
-    --line:#3a2f26;
-    --ember:#ff7a1a;
-    --ember-soft:#ffb347;
-    --text:#f3ead9;
-    --muted:#b3a189;
-    --faint:#7d6f5c;
+    --base:#190d12;
+    --panel:#221118;
+    --panel-2:#2c1620;
+    --panel-3:#3a1e2a;
+    --line:#4a2434;
+    --ember:#d92b45;
+    --ember-soft:#ff8296;
+    --on-accent:#ffffff;
+    --text:#f6e8ea;
+    --muted:#bb9aa4;
+    --faint:#82626e;
     --ok:#8fce6e;
     --danger:#ff5a4e;
     --radius:14px;
@@ -48,7 +49,7 @@
   .brand{display:flex;align-items:center;gap:14px;min-width:0}
   .brand-mark{
     width:42px;height:42px;flex:none;border-radius:10px;
-    background:var(--ember);color:#171310;
+    background:var(--ember);color:var(--on-accent);
     display:grid;place-items:center;
     font-family:var(--font-title);font-weight:900;font-size:1.3rem;letter-spacing:-.02em;
   }
@@ -82,7 +83,7 @@
   .conn.on i{background:var(--ok)}
   .conn.off i{background:var(--danger)}
   .btn-sim{
-    background:var(--ember);color:#171310;border:none;border-radius:10px;
+    background:var(--ember);color:var(--on-accent);border:none;border-radius:10px;
     font-weight:900;letter-spacing:.02em;padding:11px 18px;min-height:44px;
     transition:transform 180ms cubic-bezier(.22,1,.36,1),background 180ms;
   }
@@ -158,7 +159,7 @@
   @keyframes cardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
   .card[draggable="true"]{cursor:grab}
   .card.alert{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
-  .card.just-in{border-color:var(--ember);box-shadow:0 0 0 1px var(--ember),0 0 22px rgba(255,122,26,.25)}
+  .card.just-in{border-color:var(--ember);box-shadow:0 0 0 1px var(--ember),0 0 22px rgba(217,43,69,.30)}
   .card-top{display:flex;align-items:center;gap:8px}
   .card-id{font-family:var(--font-title);font-weight:900;font-size:1.12rem;letter-spacing:.01em}
   .chip{
@@ -178,7 +179,7 @@
   .total{font-family:var(--font-mono);font-weight:600;font-size:1.05rem}
   .prep-info{font-size:.76rem;color:var(--faint);font-weight:700}
   .btn-advance{
-    margin-left:auto;background:var(--ember);color:#171310;border:none;border-radius:9px;
+    margin-left:auto;background:var(--ember);color:var(--on-accent);border:none;border-radius:9px;
     font-weight:900;font-size:.83rem;padding:9px 13px;min-height:40px;
     transition:transform 180ms cubic-bezier(.22,1,.36,1),background 180ms;
   }
@@ -267,8 +268,8 @@
       font-family:var(--font-mono);font-size:.74rem;font-weight:600;
       background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:0 7px;
     }
-    .stage-tabs button.active{background:var(--ember);border-color:var(--ember);color:#171310}
-    .stage-tabs button.active span{background:rgba(23,19,16,.16);border-color:transparent;color:#171310}
+    .stage-tabs button.active{background:var(--ember);border-color:var(--ember);color:var(--on-accent)}
+    .stage-tabs button.active span{background:rgba(255,255,255,.22);border-color:transparent;color:var(--on-accent)}
     .stage-tabs .tab-ping{
       display:none;position:absolute;top:6px;right:10px;width:8px;height:8px;border-radius:50%;
       background:var(--ember-soft);
@@ -681,19 +682,19 @@ function drawChart() {
   const max = Math.max(...counts, 1);
   $("#chartPeak").textContent = `pico: ${max}/min`;
   const gap = 3, bw = (w - gap * (counts.length - 1)) / counts.length;
-  ctx.strokeStyle = "#3a2f26";
+  ctx.strokeStyle = "#452a33";
   ctx.beginPath(); ctx.moveTo(0, h - 14.5); ctx.lineTo(w, h - 14.5); ctx.stroke();
   counts.forEach((v, i) => {
     const bh = Math.max(2, (v / max) * (h - 34));
     const x = i * (bw + gap), y = h - 14 - bh;
-    ctx.fillStyle = i === counts.length - 1 ? "#ff7a1a" : "#8a5a2e";
-    if (i === counts.length - 1) ctx.fillStyle = "#ff7a1a";
-    else if (v === max && max > 1) ctx.fillStyle = "#ffb347";
+    ctx.fillStyle = i === counts.length - 1 ? "#d92b45" : "#7a3049";
+    if (i === counts.length - 1) ctx.fillStyle = "#d92b45";
+    else if (v === max && max > 1) ctx.fillStyle = "#ff8296";
     ctx.beginPath();
     ctx.roundRect(x, y, bw, bh, [3, 3, 0, 0]);
     ctx.fill();
     if (i % 10 === 0 || i === counts.length - 1) {
-      ctx.fillStyle = "#7d6f5c";
+      ctx.fillStyle = "#82626e";
       ctx.font = "600 9px 'IBM Plex Mono', ui-monospace, monospace";
       ctx.textAlign = "center";
       ctx.fillText(labels[i] || "", x + bw / 2, h - 2);
