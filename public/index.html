@@ -240,6 +240,110 @@
 
   footer{padding:0 22px 20px;color:var(--faint);font-size:.78rem;font-weight:600}
 
+  /* ---------- botões do cabeçalho ---------- */
+  .btn-ghost{
+    background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:10px;
+    font-weight:800;padding:10px 14px;min-height:44px;
+    transition:border-color 180ms,color 180ms,transform 180ms;
+  }
+  .btn-ghost:hover{border-color:var(--ember);color:var(--ember-soft)}
+  .btn-ghost:active{transform:scale(.96)}
+  .btn-icon{
+    background:var(--panel-2);color:var(--ember-soft);border:1px solid var(--line);border-radius:10px;
+    width:44px;height:44px;display:grid;place-items:center;flex:none;
+    transition:border-color 180ms,color 180ms,opacity 180ms;
+  }
+  .btn-icon:hover{border-color:var(--ember)}
+  .btn-icon.off{color:var(--faint);opacity:.55}
+
+  /* ---------- pressão da cozinha ---------- */
+  .pressure{
+    display:flex;align-items:center;gap:14px;
+    margin:14px 22px 0;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:11px 16px;
+  }
+  .pressure-label{font-size:.68rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);flex:none}
+  .pressure-track{flex:1;height:8px;border-radius:99px;background:var(--panel-3);overflow:hidden}
+  .pressure-track i{display:block;height:100%;width:0%;border-radius:99px;background:var(--ember);transition:width 600ms cubic-bezier(.22,1,.36,1),background 300ms}
+  .pressure-track i.hot{background:var(--danger)}
+  .pressure-state{font-family:var(--font-title);font-size:.92rem;font-weight:800;flex:none}
+  .pressure-count{font-family:var(--font-mono);font-size:.8rem;color:var(--faint);flex:none}
+
+  /* ---------- pedido manual ---------- */
+  .order-form{
+    margin:14px 22px 0;background:var(--panel);border:1px solid var(--ember);
+    border-radius:var(--radius);padding:16px 18px 14px;
+    animation:cardIn 320ms cubic-bezier(.22,1,.36,1);
+  }
+  .of-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .of-head h2{font-family:var(--font-title);font-size:1rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase}
+  .of-head span{color:var(--faint);font-size:.78rem;font-weight:600}
+  .of-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
+  .of-field{flex:1;min-width:210px;font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .of-field input{
+    display:block;width:100%;margin-top:6px;background:var(--base);border:1px solid var(--line);
+    border-radius:9px;color:var(--text);padding:10px 12px;font:inherit;font-size:.95rem;
+    text-transform:none;letter-spacing:0;min-height:44px;
+  }
+  .of-field input::placeholder{color:var(--faint)}
+  .of-origins{display:flex;gap:6px;margin-top:6px}
+  .of-origins button{
+    flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);border-radius:9px;
+    font-weight:800;font-size:.85rem;padding:10px 6px;min-height:44px;text-transform:none;letter-spacing:0;
+    transition:background 160ms,color 160ms,border-color 160ms;
+  }
+  .of-origins button.active{background:var(--ember);border-color:var(--ember);color:var(--on-accent)}
+  .of-items{margin-top:14px;display:flex;flex-direction:column;gap:4px;max-height:300px;overflow-y:auto;padding-right:4px}
+  .of-cat{font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:10px 0 2px}
+  .of-item{display:flex;align-items:center;gap:10px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+  .of-item .nm{flex:1;font-size:.92rem;font-weight:600;min-width:0}
+  .of-item .pr{font-family:var(--font-mono);font-size:.85rem;color:var(--muted);flex:none}
+  .of-step{display:flex;align-items:center;gap:2px;flex:none}
+  .of-step button{
+    width:38px;height:38px;border-radius:9px;border:1px solid var(--line);background:var(--base);
+    color:var(--text);font-size:1.05rem;font-weight:800;line-height:1;
+  }
+  .of-step button:active{transform:scale(.93)}
+  .of-step b{font-family:var(--font-mono);min-width:30px;text-align:center;font-size:.95rem}
+  .of-item.has-qty{border-color:var(--ember)}
+  .of-foot{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+  .of-error{color:var(--danger);font-size:.85rem;font-weight:700;flex:1;min-width:140px}
+  .of-total{font-size:.9rem;color:var(--muted);font-weight:700}
+  .of-total strong{font-family:var(--font-mono);color:var(--text);font-size:1.1rem}
+  .of-loading{color:var(--faint);font-size:.88rem;padding:8px 0}
+
+  /* ---------- barra de tempo + semáforo do card ---------- */
+  .timebar{height:4px;border-radius:99px;background:var(--panel-3);overflow:hidden;margin:-2px 0 9px}
+  .timebar i{display:block;height:100%;width:0%;background:var(--ember);border-radius:99px;transition:width 1s linear,background 300ms}
+  .timebar i.warn{background:#e8c15a}
+  .timebar i.over{background:var(--danger)}
+  .card.level-danger{border-color:var(--danger)}
+  .card.level-danger .elapsed{color:var(--danger)}
+  .card.fly-in{animation:flyIn 450ms cubic-bezier(.22,1,.36,1)}
+  @keyframes flyIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:translateX(0)}}
+
+  /* ---------- modo TV ---------- */
+  .btn-tv-exit{
+    display:none;position:fixed;right:18px;bottom:18px;z-index:60;
+    background:var(--panel-2);color:var(--text);border:1px solid var(--ember);border-radius:999px;
+    font-weight:800;padding:12px 20px;min-height:48px;opacity:.92;
+  }
+  body.tv .btn-tv-exit{display:block}
+  body.tv .demo-badge,body.tv .clock,body.tv .chart-card,body.tv .feed,
+  body.tv footer,body.tv .stage-hint,body.tv .stage-tabs,body.tv .order-form,
+  body.tv .btn-sim,body.tv #btnManual{display:none !important}
+  body.tv .layout{grid-template-columns:1fr}
+  body.tv .pipeline{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  body.tv .col{display:flex !important;min-height:52vh}
+  body.tv .col-head h2{font-size:1.1rem}
+  body.tv .card-id{font-size:1.55rem}
+  body.tv .customer{font-size:1.08rem}
+  body.tv .lines li{font-size:1.02rem}
+  body.tv .total{font-size:1.25rem}
+  body.tv .elapsed{font-size:1.15rem}
+  body.tv .kpi strong{font-size:2rem}
+  body.tv .brand h1{font-size:2rem}
+
   /* ---------- responsivo ---------- */
   @media (max-width:1180px){
     .layout{grid-template-columns:1fr}
@@ -280,6 +384,7 @@
       margin:2px 0 10px;text-align:center;
     }
     .pipeline{display:block}
+    .pressure,.order-form{margin-left:14px;margin-right:14px}
     .col{display:none;min-height:0}
     .col.mobile-active{display:flex}
     .card{padding:11px 12px 10px}
@@ -308,9 +413,40 @@
     <span class="demo-badge">Demonstração — dados simulados</span>
     <div class="conn off" id="conn" role="status"><i></i><span id="connText">Conectando…</span></div>
     <div class="clock"><span id="clock">--:--:--</span><small>horário da casa</small></div>
+    <button class="btn-icon" id="btnSound" type="button" aria-pressed="true" title="Som de pedido novo: ligado">
+      <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+    </button>
+    <button class="btn-ghost" id="btnTV" type="button">Modo TV</button>
+    <button class="btn-ghost" id="btnManual" type="button">Novo pedido</button>
     <button class="btn-sim" id="btnSim" type="button">Simular pedido</button>
   </div>
 </header>
+
+<section class="order-form" id="orderForm" hidden aria-label="Lançar pedido manual">
+  <div class="of-head">
+    <h2>Pedido manual</h2>
+    <span>o servidor confere itens e preços no cardápio dele</span>
+  </div>
+  <div class="of-row">
+    <label class="of-field">Cliente
+      <input id="ofCustomer" type="text" placeholder="Ex.: Mesa 12 ou nome" autocomplete="off" maxlength="40">
+    </label>
+    <div class="of-field">Origem
+      <div class="of-origins" id="ofOrigins" role="radiogroup" aria-label="Origem do pedido">
+        <button type="button" data-origin="balcao" class="active" role="radio" aria-checked="true">Balcão</button>
+        <button type="button" data-origin="app" role="radio" aria-checked="false">App</button>
+        <button type="button" data-origin="whatsapp" role="radio" aria-checked="false">WhatsApp</button>
+      </div>
+    </div>
+  </div>
+  <div class="of-items" id="ofItems"><p class="of-loading">Carregando cardápio…</p></div>
+  <div class="of-foot">
+    <span class="of-error" id="ofError" role="alert"></span>
+    <span class="of-total">Total <strong id="ofTotal">R$ 0,00</strong></span>
+    <button class="btn-ghost" id="ofClose" type="button">Fechar</button>
+    <button class="btn-sim" id="ofSubmit" type="button">Lançar pedido</button>
+  </div>
+</section>
 
 <section class="kpis" aria-label="Indicadores ao vivo">
   <div class="kpi hot"><span>Pedidos hoje</span><strong id="kPedidos">–</strong><small>demanda do dia</small></div>
@@ -319,6 +455,15 @@
   <div class="kpi"><span>Tempo médio de preparo</span><strong id="kPreparo">–</strong><small>preparo → saída (entregues)</small></div>
   <div class="kpi"><span>Telas conectadas</span><strong id="kConn">–</strong><small>sincronizadas agora</small></div>
 </section>
+
+<section class="pressure" aria-label="Pressão da cozinha">
+  <span class="pressure-label">Pressão da cozinha</span>
+  <div class="pressure-track"><i id="pressureBar"></i></div>
+  <strong class="pressure-state" id="pressureState">–</strong>
+  <span class="pressure-count" id="pressureCount"></span>
+</section>
+
+<button class="btn-tv-exit" id="btnTVExit" type="button">Sair do modo TV</button>
 
 <div class="layout">
   <main>
@@ -405,15 +550,28 @@ function prepMinutes(order) {
 }
 
 /* ---------------- relógio + cronômetros ---------------- */
+const STAGE_BUDGET_MS = { novo: 8 * 60_000, preparo: 12 * 60_000, saiu: 20 * 60_000 };
+const STAGE_WARN_MS = { novo: 4 * 60_000, preparo: 8 * 60_000, saiu: 10 * 60_000 };
 function tick() {
   const now = new Date();
   $("#clock").textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
   $$(".card").forEach((card) => {
     const since = Number(card.dataset.since);
+    const elapsedMs = now.getTime() - since;
     const el = $(".elapsed", card);
-    if (el) el.textContent = fmtElapsed(now.getTime() - since);
+    if (el) el.textContent = fmtElapsed(elapsedMs);
+    const st = card.dataset.status;
     if (card.dataset.status === "preparo") {
-      card.classList.toggle("alert", now.getTime() - since > PREPARO_ALERT_MS);
+      card.classList.toggle("alert", elapsedMs > PREPARO_ALERT_MS);
+    }
+    const budget = STAGE_BUDGET_MS[st];
+    if (budget) {
+      card.classList.toggle("level-danger", elapsedMs > budget);
+      const bar = $(".timebar i", card);
+      if (bar) {
+        bar.style.width = `${Math.min(100, (elapsedMs / budget) * 100)}%`;
+        bar.className = elapsedMs > budget ? "over" : elapsedMs > STAGE_WARN_MS[st] ? "warn" : "";
+      }
     }
   });
 }
@@ -438,6 +596,22 @@ function renderKpis() {
   setKpi("#kTicket", fmtBRL(k.ticketMedioCents));
   setKpi("#kPreparo", k.tempoMedioPreparoMin == null ? "–" : `${String(k.tempoMedioPreparoMin).replace(".", ",")} min`);
   setKpi("#kConn", String(k.conectados));
+}
+
+/* ---------------- pressão da cozinha ---------------- */
+function renderPressure() {
+  let open = 0;
+  for (const o of state.orders.values()) {
+    if (o.status === "novo" || o.status === "preparo" || o.status === "saiu") open++;
+  }
+  const cap = 15;
+  const bar = $("#pressureBar");
+  if (!bar) return;
+  bar.style.width = `${Math.min(100, (open / cap) * 100)}%`;
+  bar.classList.toggle("hot", open >= 14);
+  $("#pressureState").textContent =
+    open <= 5 ? "Cozinha tranquila" : open <= 9 ? "No ritmo" : open <= 13 ? "Aquecida" : "Sufoco";
+  $("#pressureCount").textContent = `${open} em aberto`;
 }
 
 /* ---------------- pipeline ---------------- */
@@ -491,6 +665,7 @@ function cardEl(order) {
   }
 
   card.innerHTML = `
+    ${order.status !== "entregue" ? `<div class="timebar" aria-hidden="true"><i></i></div>` : ""}
     <div class="card-top">
       <span class="card-id">#${order.id}</span>
       <span class="chip ${order.origin === "whatsapp" ? "hot" : ""}">${ORIGIN_LABEL[order.origin] || order.origin}</span>
@@ -576,6 +751,7 @@ function renderPipeline() {
     const tabCount = $(`[data-tab-count="${status}"]`);
     if (tabCount) tabCount.textContent = String(list.length);
   }
+  renderPressure();
   // Devolve o foco ao campo de motivo que estava aberto antes da atualização
   if (cancelFocusId != null) {
     const card = $(`.card[data-id="${cancelFocusId}"]`);
@@ -704,6 +880,146 @@ function drawChart() {
 window.addEventListener("resize", drawChart);
 setInterval(drawChart, 20000);
 
+/* ---------------- sino de pedido novo ---------------- */
+let audioCtx = null;
+let soundOn = true;
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+window.addEventListener("pointerdown", ensureAudio);
+function bell() {
+  if (!soundOn || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  [[1568, 0], [2093, 0.08]].forEach(([freq, delay]) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, t + delay);
+    gain.gain.exponentialRampToValueAtTime(0.16, t + delay + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + delay + 0.7);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t + delay);
+    osc.stop(t + delay + 0.75);
+  });
+}
+$("#btnSound").addEventListener("click", () => {
+  soundOn = !soundOn;
+  const btn = $("#btnSound");
+  btn.classList.toggle("off", !soundOn);
+  btn.setAttribute("aria-pressed", String(soundOn));
+  btn.title = `Som de pedido novo: ${soundOn ? "ligado" : "desligado"}`;
+  if (soundOn) { ensureAudio(); bell(); }
+});
+
+/* ---------------- modo TV ---------------- */
+function setTV(on) {
+  document.body.classList.toggle("tv", on);
+  if (on) {
+    try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch {}
+  } else if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+$("#btnTV").addEventListener("click", () => setTV(true));
+$("#btnTVExit").addEventListener("click", () => setTV(false));
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) document.body.classList.remove("tv");
+});
+
+/* ---------------- pedido manual ---------------- */
+let menuItems = [];
+let formOrigin = "balcao";
+let manualFromForm = false;
+const formQty = new Map();
+const CAT_LABEL = { burger: "Lanches", acompanhamento: "Acompanhamentos", adicional: "Adicionais", bebida: "Bebidas" };
+const CAT_ORDER = ["burger", "acompanhamento", "adicional", "bebida"];
+
+function renderFormItems() {
+  const box = $("#ofItems");
+  box.innerHTML = "";
+  for (const cat of CAT_ORDER) {
+    const items = menuItems.filter((i) => i.category === cat);
+    if (!items.length) continue;
+    const h = document.createElement("p");
+    h.className = "of-cat";
+    h.textContent = CAT_LABEL[cat] || cat;
+    box.appendChild(h);
+    for (const item of items) {
+      const qty = formQty.get(item.id) || 0;
+      const row = document.createElement("div");
+      row.className = `of-item ${qty > 0 ? "has-qty" : ""}`;
+      row.innerHTML = `<span class="nm"></span><span class="pr">${fmtBRL(item.priceCents)}</span>
+        <span class="of-step">
+          <button type="button" data-step="-1" data-id="${item.id}" aria-label="Tirar 1">−</button>
+          <b>${qty}</b>
+          <button type="button" data-step="1" data-id="${item.id}" aria-label="Adicionar 1">+</button>
+        </span>`;
+      $(".nm", row).textContent = item.name;
+      box.appendChild(row);
+    }
+  }
+  const total = menuItems.reduce((s, i) => s + (formQty.get(i.id) || 0) * i.priceCents, 0);
+  $("#ofTotal").textContent = fmtBRL(total);
+}
+async function loadMenu() {
+  try {
+    const res = await fetch("/api/menu");
+    const body = await res.json();
+    menuItems = body.items || [];
+    renderFormItems();
+  } catch {
+    $("#ofItems").innerHTML = `<p class="of-loading">Não consegui carregar o cardápio — fecha e abre de novo.</p>`;
+  }
+}
+$("#ofItems").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-step]");
+  if (!btn) return;
+  const id = btn.dataset.id;
+  const next = Math.max(0, Math.min(20, (formQty.get(id) || 0) + Number(btn.dataset.step)));
+  if (next === 0) formQty.delete(id); else formQty.set(id, next);
+  renderFormItems();
+});
+$("#ofOrigins").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-origin]");
+  if (!btn) return;
+  formOrigin = btn.dataset.origin;
+  $$("#ofOrigins button").forEach((b) => {
+    const on = b === btn;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-checked", String(on));
+  });
+});
+function openForm() {
+  $("#orderForm").hidden = false;
+  if (!menuItems.length) loadMenu();
+  $("#ofCustomer").focus();
+}
+function closeForm() { $("#orderForm").hidden = true; }
+$("#btnManual").addEventListener("click", () => {
+  $("#orderForm").hidden ? openForm() : closeForm();
+});
+$("#ofClose").addEventListener("click", closeForm);
+$("#ofSubmit").addEventListener("click", () => {
+  const customer = $("#ofCustomer").value.trim();
+  const lines = [...formQty.entries()].map(([itemId, qty]) => ({ itemId, qty }));
+  const err = $("#ofError");
+  if (!customer) { err.textContent = "Coloca o nome do cliente ou a mesa."; $("#ofCustomer").focus(); return; }
+  if (!lines.length) { err.textContent = "Escolhe pelo menos 1 item."; return; }
+  err.textContent = "";
+  manualPending = true;
+  manualFromForm = true;
+  setTimeout(() => { manualPending = false; manualFromForm = false; }, 5000);
+  send({ type: "create_order", customer, origin: formOrigin, lines });
+  formQty.clear();
+  $("#ofCustomer").value = "";
+  renderFormItems();
+  closeForm();
+});
+
 /* ---------------- WebSocket ---------------- */
 let ws = null;
 let retryMs = 1000;
@@ -752,13 +1068,15 @@ function handle(msg) {
     justIn = { id: msg.order.id, until: Date.now() + 4000 };
     renderPipeline(); drawChart();
     pingStage(msg.order.status);
+    bell();
     if (manualPending) {
       manualPending = false;
       setStage(msg.order.status);
       const card = $(`.card[data-id="${msg.order.id}"]`);
       if (card) setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
-      const btn = $("#btnSim");
-      const original = "Simular pedido";
+      const btn = manualFromForm ? $("#btnManual") : $("#btnSim");
+      const original = manualFromForm ? "Novo pedido" : "Simular pedido";
+      manualFromForm = false;
       btn.textContent = `Pedido #${msg.order.id} criado — está na aba Novo`;
       setTimeout(() => { btn.textContent = original; }, 2600);
     }
@@ -766,10 +1084,31 @@ function handle(msg) {
   }
   if (msg.type === "order_updated") {
     const follow = followId === msg.order.id && msg.order.status !== "cancelado";
+    // FLIP: mede onde o card estava ANTES de redesenhar
+    const before = $(`.card[data-id="${msg.order.id}"]`);
+    const rectBefore = before ? before.getBoundingClientRect() : null;
     if (msg.order.status === "cancelado") state.orders.delete(msg.order.id);
     else state.orders.set(msg.order.id, msg.order);
-    if (follow) justIn = { id: msg.order.id, until: Date.now() + 4000 };
+    if (follow) {
+      justIn = { id: msg.order.id, until: Date.now() + 4000 };
+      setStage(msg.order.status);
+    }
     renderPipeline();
+    const after = $(`.card[data-id="${msg.order.id}"]`);
+    if (after && rectBefore && after.offsetParent !== null) {
+      const r2 = after.getBoundingClientRect();
+      const dx = rectBefore.left - r2.left, dy = rectBefore.top - r2.top;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        after.style.transition = "none";
+        after.style.transform = `translate(${dx}px, ${dy}px)`;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          after.style.transition = "transform 450ms cubic-bezier(.22,1,.36,1)";
+          after.style.transform = "";
+        }));
+      }
+    } else if (after && rectBefore) {
+      after.classList.add("fly-in");
+    }
     if (follow) {
       followId = null;
       followOrder(msg.order.id, msg.order.status);
@@ -805,6 +1144,9 @@ function handle(msg) {
       pedido_cancelado: "Pedido já cancelado.",
       motivo_obrigatorio: "Informe o motivo do cancelamento.",
       cancelamento_nao_permitido: "Só dá para cancelar pedido novo ou em preparo.",
+      cliente_obrigatorio: "Pedido manual precisa do nome do cliente ou da mesa.",
+      pedido_vazio: "Pedido manual precisa de pelo menos 1 item.",
+      item_invalido: "Item fora do cardápio — pedido manual recusado.",
     };
     state.events.unshift({
       at: new Date().toISOString(), kind: "error",
