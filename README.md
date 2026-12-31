@@ -68,6 +68,12 @@ Variáveis de ambiente (ver `.env.example`):
   avermelha ao estourar
 - **Card que voa** — ao avançar, o card se move animado até a nova
   coluna (FLIP); no celular, a tela segue o pedido até a aba da etapa
+- **Resumo do turno** — painel com o fechamento do dia (pedidos,
+  faturamento, ticket, preparo médio, cancelamentos, pico e pressão)
+  pronto para copiar e colar no WhatsApp da equipe
+- **Instalável (PWA)** — manifest + service worker: fixa na tela
+  inicial e abre em tela cheia, como app (ícones vinho/dourado)
+- **Modo TV tátil** — no telão, tocar num card avança a etapa dele
 - **Reconexão automática** — se a conexão cai, o cliente reconecta com
   backoff e ressincroniza pelo snapshot
 
