@@ -7,17 +7,17 @@
 <meta name="description" content="Dashboard de pedidos em tempo real da Forja Burger (demonstração): pipeline ao vivo via WebSocket.">
 <style>
   :root{
-    --base:#190d12;
-    --panel:#221118;
-    --panel-2:#2c1620;
-    --panel-3:#3a1e2a;
-    --line:#4a2434;
-    --ember:#d92b45;
-    --ember-soft:#ff8296;
-    --on-accent:#ffffff;
-    --text:#f6e8ea;
-    --muted:#bb9aa4;
-    --faint:#82626e;
+    --base:#171013;
+    --panel:#211419;
+    --panel-2:#2a1a20;
+    --panel-3:#38222b;
+    --line:#452a33;
+    --ember:#d4a94e;
+    --ember-soft:#eccf87;
+    --on-accent:#1c1408;
+    --text:#f2e9e4;
+    --muted:#b39a97;
+    --faint:#7e6461;
     --ok:#8fce6e;
     --danger:#ff5a4e;
     --radius:14px;
@@ -141,7 +141,7 @@
   .col-head .stage-dot{width:9px;height:9px;border-radius:3px;flex:none;background:var(--faint)}
   .col[data-status="novo"] .stage-dot{background:var(--ember-soft)}
   .col[data-status="preparo"] .stage-dot{background:var(--ember)}
-  .col[data-status="saiu"] .stage-dot{background:#e8c15a}
+  .col[data-status="saiu"] .stage-dot{background:#c97b8a}
   .col[data-status="entregue"] .stage-dot{background:var(--ok)}
   .col-head h2{font-family:var(--font-title);font-size:.86rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
   .col-head .count{
@@ -159,7 +159,7 @@
   @keyframes cardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
   .card[draggable="true"]{cursor:grab}
   .card.alert{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
-  .card.just-in{border-color:var(--ember);box-shadow:0 0 0 1px var(--ember),0 0 22px rgba(217,43,69,.30)}
+  .card.just-in{border-color:var(--ember);box-shadow:0 0 0 1px var(--ember),0 0 22px rgba(212,169,78,.30)}
   .card-top{display:flex;align-items:center;gap:8px}
   .card-id{font-family:var(--font-title);font-weight:900;font-size:1.12rem;letter-spacing:.01em}
   .chip{
@@ -269,7 +269,7 @@
       background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:0 7px;
     }
     .stage-tabs button.active{background:var(--ember);border-color:var(--ember);color:var(--on-accent)}
-    .stage-tabs button.active span{background:rgba(255,255,255,.22);border-color:transparent;color:var(--on-accent)}
+    .stage-tabs button.active span{background:rgba(28,20,8,.18);border-color:transparent;color:var(--on-accent)}
     .stage-tabs .tab-ping{
       display:none;position:absolute;top:6px;right:10px;width:8px;height:8px;border-radius:50%;
       background:var(--ember-soft);
@@ -687,14 +687,14 @@ function drawChart() {
   counts.forEach((v, i) => {
     const bh = Math.max(2, (v / max) * (h - 34));
     const x = i * (bw + gap), y = h - 14 - bh;
-    ctx.fillStyle = i === counts.length - 1 ? "#d92b45" : "#7a3049";
-    if (i === counts.length - 1) ctx.fillStyle = "#d92b45";
-    else if (v === max && max > 1) ctx.fillStyle = "#ff8296";
+    ctx.fillStyle = i === counts.length - 1 ? "#d4a94e" : "#7d5a38";
+    if (i === counts.length - 1) ctx.fillStyle = "#d4a94e";
+    else if (v === max && max > 1) ctx.fillStyle = "#eccf87";
     ctx.beginPath();
     ctx.roundRect(x, y, bw, bh, [3, 3, 0, 0]);
     ctx.fill();
     if (i % 10 === 0 || i === counts.length - 1) {
-      ctx.fillStyle = "#82626e";
+      ctx.fillStyle = "#7e6461";
       ctx.font = "600 9px 'IBM Plex Mono', ui-monospace, monospace";
       ctx.textAlign = "center";
       ctx.fillText(labels[i] || "", x + bw / 2, h - 2);
