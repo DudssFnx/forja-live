@@ -197,6 +197,19 @@ test("prune: pedido parado some com 45 min; teto do quadro é 36 e o mais novo n
   assert.ok(board.some((o) => o.id === ultimo), "o pedido mais novo precisa ficar");
 });
 
+test("KPIs: canceladosHoje conta cancelamentos e sobrevive ao prune", () => {
+  const c = clock();
+  const s = new OrderStore(c.now, false);
+  const { order } = s.createOrder([line("forja-classico")], "app", "Vai cancelar");
+  assert.equal(s.kpis(0).canceladosHoje, 0);
+  const r = s.cancel(order.id, "Cliente desistiu");
+  assert.equal(r.ok, true);
+  assert.equal(s.kpis(0).canceladosHoje, 1);
+  c.advanceMin(120);
+  s.prune();
+  assert.equal(s.kpis(0).canceladosHoje, 1);
+});
+
 test("equipe simulada: advanceRandom respeita os 15s na etapa e avança o resto", () => {
   const c = clock();
   const store = new OrderStore(c.now, false);
