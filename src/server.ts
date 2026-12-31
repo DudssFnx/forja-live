@@ -16,6 +16,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 import { OrderStore } from "./orders.js";
+import { MENU, menuById } from "./menu.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -86,6 +87,15 @@ export function buildApp(opts: BuildOptions = {}): BuiltApp {
 
   app.get("/api/state", async () => store.snapshot(clientsCount()));
 
+  app.get("/api/menu", async () => ({
+    items: MENU.map((m) => ({
+      id: m.id,
+      name: m.name,
+      priceCents: m.priceCents,
+      category: m.category,
+    })),
+  }));
+
   // ------------------------------------------------------------ WebSocket
 
   const wss = new WebSocketServer({ noServer: true });
@@ -143,6 +153,52 @@ export function buildApp(opts: BuildOptions = {}): BuiltApp {
 
       if (msg.type === "new_order") {
         const { order, event } = store.createRandomOrder();
+        broadcast({ type: "order_created", order });
+        broadcast({ type: "event", event });
+        broadcastKpis();
+        runPrune();
+        return;
+      }
+
+      if (msg.type === "create_order") {
+        // Pedido manual: o servidor monta as linhas pelo SEU cardápio —
+        // preço que vier do cliente é ignorado.
+        const m = msg as {
+          customer?: string;
+          origin?: string;
+          lines?: { itemId?: string; qty?: number }[];
+        };
+        const customer = String(m.customer ?? "").trim().slice(0, 40);
+        if (!customer) {
+          send(ws, { type: "error", error: "cliente_obrigatorio" });
+          return;
+        }
+        const origin = (["app", "whatsapp", "balcao"] as const).includes(
+          m.origin as "app",
+        )
+          ? (m.origin as "app" | "whatsapp" | "balcao")
+          : "balcao";
+        const rawLines = Array.isArray(m.lines) ? m.lines.slice(0, 12) : [];
+        const lines = [];
+        for (const l of rawLines) {
+          const item = menuById.get(String(l?.itemId ?? ""));
+          const qty = Math.floor(Number(l?.qty ?? 0));
+          if (!item || qty < 1 || qty > 20) {
+            send(ws, { type: "error", error: "item_invalido" });
+            return;
+          }
+          lines.push({
+            itemId: item.id,
+            name: item.name,
+            qty,
+            unitPriceCents: item.priceCents,
+          });
+        }
+        if (!lines.length) {
+          send(ws, { type: "error", error: "pedido_vazio" });
+          return;
+        }
+        const { order, event } = store.createOrder(lines, origin, customer);
         broadcast({ type: "order_created", order });
         broadcast({ type: "event", event });
         broadcastKpis();
