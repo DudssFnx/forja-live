@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Forja ao Vivo — Central de pedidos da Forja Burger</title>
 <meta name="description" content="Dashboard de pedidos em tempo real da Forja Burger (demonstração): pipeline ao vivo via WebSocket.">
+<meta name="theme-color" content="#171013">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Forja ao Vivo">
 <style>
   :root{
     --base:#171013;
@@ -311,6 +317,12 @@
   .of-total{font-size:.9rem;color:var(--muted);font-weight:700}
   .of-total strong{font-family:var(--font-mono);color:var(--text);font-size:1.1rem}
   .of-loading{color:var(--faint);font-size:.88rem;padding:8px 0}
+  .summary-text{
+    margin-top:12px;background:var(--base);border:1px solid var(--line);border-radius:10px;
+    padding:14px 16px;font-family:var(--font-mono);font-size:.88rem;line-height:1.65;
+    color:var(--text);white-space:pre-wrap;word-break:break-word;
+  }
+  body.tv .card{cursor:pointer}
 
   /* ---------- barra de tempo + semáforo do card ---------- */
   .timebar{height:4px;border-radius:99px;background:var(--panel-3);overflow:hidden;margin:-2px 0 9px}
@@ -331,7 +343,7 @@
   body.tv .btn-tv-exit{display:block}
   body.tv .demo-badge,body.tv .clock,body.tv .chart-card,body.tv .feed,
   body.tv footer,body.tv .stage-hint,body.tv .stage-tabs,body.tv .order-form,
-  body.tv .btn-sim,body.tv #btnManual{display:none !important}
+  body.tv .btn-sim,body.tv #btnManual,body.tv #btnSummary,body.tv #btnTV{display:none !important}
   body.tv .layout{grid-template-columns:1fr}
   body.tv .pipeline{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
   body.tv .col{display:flex !important;min-height:52vh}
@@ -417,6 +429,7 @@
       <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
     </button>
     <button class="btn-ghost" id="btnTV" type="button">Modo TV</button>
+    <button class="btn-ghost" id="btnSummary" type="button">Resumo do turno</button>
     <button class="btn-ghost" id="btnManual" type="button">Novo pedido</button>
     <button class="btn-sim" id="btnSim" type="button">Simular pedido</button>
   </div>
@@ -454,6 +467,19 @@
   <div class="kpi"><span>Ticket médio</span><strong id="kTicket">–</strong><small>por pedido válido</small></div>
   <div class="kpi"><span>Tempo médio de preparo</span><strong id="kPreparo">–</strong><small>preparo → saída (entregues)</small></div>
   <div class="kpi"><span>Telas conectadas</span><strong id="kConn">–</strong><small>sincronizadas agora</small></div>
+</section>
+
+<section class="order-form summary" id="summaryPanel" hidden aria-label="Resumo do turno">
+  <div class="of-head">
+    <h2>Resumo do turno</h2>
+    <span>pronto pra copiar e mandar pra equipe</span>
+  </div>
+  <pre class="summary-text" id="summaryText">Carregando…</pre>
+  <div class="of-foot">
+    <span class="of-error" id="summaryMsg" role="status"></span>
+    <button class="btn-ghost" id="summaryClose" type="button">Fechar</button>
+    <button class="btn-sim" id="summaryCopy" type="button">Copiar resumo</button>
+  </div>
 </section>
 
 <section class="pressure" aria-label="Pressão da cozinha">
@@ -780,6 +806,18 @@ function setStage(stage) {
   });
 }
 $$("#stageTabs button").forEach((b) => b.addEventListener("click", () => setStage(b.dataset.stage)));
+
+/* -------- modo TV: tocar no card avança a etapa -------- */
+$("#pipeline").addEventListener("click", (e) => {
+  if (!document.body.classList.contains("tv")) return;
+  if (e.target.closest("button, input, textarea, select, a")) return;
+  const card = e.target.closest(".card");
+  if (!card || !NEXT_LABEL[card.dataset.status]) return;
+  const id = Number(card.dataset.id);
+  followId = id;
+  send({ type: "advance", id });
+  setTimeout(() => { if (followId === id) followId = null; }, 4000);
+});
 function pingStage(stage) {
   if (!stage || stage === activeStage) return;
   const b = $(`#stageTabs button[data-stage="${stage}"]`);
@@ -994,6 +1032,7 @@ $("#ofOrigins").addEventListener("click", (e) => {
   });
 });
 function openForm() {
+  $("#summaryPanel").hidden = true;
   $("#orderForm").hidden = false;
   if (!menuItems.length) loadMenu();
   $("#ofCustomer").focus();
@@ -1020,6 +1059,73 @@ $("#ofSubmit").addEventListener("click", () => {
   renderFormItems();
   closeForm();
 });
+
+/* ---------------- resumo do turno ---------------- */
+function buildSummary() {
+  const k = state.kpis || {};
+  const now = new Date();
+  const data = now.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const hora = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  let abertos = 0;
+  for (const o of state.orders.values()) {
+    if (o.status === "novo" || o.status === "preparo" || o.status === "saiu") abertos++;
+  }
+  const pressao = $("#pressureState").textContent || "–";
+  let picoTxt = "–";
+  if (state.series && state.series.counts && state.series.counts.length) {
+    const counts = state.series.counts;
+    const peak = Math.max(...counts);
+    const idx = counts.indexOf(peak);
+    if (peak > 0 && state.series.labels && state.series.labels[idx]) {
+      picoTxt = `${peak} pedidos/min às ${state.series.labels[idx]}`;
+    }
+  }
+  return [
+    `FORJA BURGER — Resumo do turno`,
+    `${data} · gerado às ${hora}`,
+    ``,
+    `Pedidos hoje: ${k.pedidosHoje ?? "–"}`,
+    `Faturamento: ${k.faturamentoCents != null ? fmtBRL(k.faturamentoCents) : "–"}`,
+    `Ticket médio: ${k.ticketMedioCents != null ? fmtBRL(k.ticketMedioCents) : "–"}`,
+    `Tempo médio de preparo: ${k.tempoMedioPreparoMin != null ? String(k.tempoMedioPreparoMin).replace(".", ",") + " min" : "–"}`,
+    `Cancelamentos: ${k.canceladosHoje ?? 0}`,
+    `Pico de ritmo: ${picoTxt}`,
+    `Agora: ${abertos} em aberto · ${pressao.toLowerCase()}`,
+    ``,
+    `— Forja ao Vivo · demonstração, dados simulados`,
+  ].join("\n");
+}
+$("#btnSummary").addEventListener("click", () => {
+  const panel = $("#summaryPanel");
+  if (!panel.hidden) { panel.hidden = true; return; }
+  closeForm();
+  $("#summaryText").textContent = buildSummary();
+  $("#summaryMsg").textContent = "";
+  panel.hidden = false;
+});
+$("#summaryClose").addEventListener("click", () => { $("#summaryPanel").hidden = true; });
+$("#summaryCopy").addEventListener("click", async () => {
+  const text = $("#summaryText").textContent;
+  const msg = $("#summaryMsg");
+  try {
+    await navigator.clipboard.writeText(text);
+    msg.textContent = "Copiado — é só colar no WhatsApp da equipe.";
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($("#summaryText"));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    msg.textContent = "Não consegui copiar sozinho — o texto está selecionado, copia com o botão do teclado.";
+  }
+});
+
+/* ---------------- service worker (instalar como app) ---------------- */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
 
 /* ---------------- WebSocket ---------------- */
 let ws = null;
