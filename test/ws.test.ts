@@ -144,6 +144,50 @@ test("WS: cancelamento sem motivo é recusado só para quem pediu", async () => 
   b.ws.close();
 });
 
+test("GET /api/menu devolve o cardápio com preços do servidor", async () => {
+  const res = await fetch(`${baseUrl}/api/menu`);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.ok(Array.isArray(body.items) && body.items.length >= 10);
+  assert.ok(body.items.every((i: any) => i.id && i.name && i.priceCents > 0));
+});
+
+test("WS: create_order monta pedido manual com preço do servidor", async () => {
+  const a = await connectClient();
+  const b = await connectClient();
+  await a.waitFor((m) => m.type === "snapshot");
+  await b.waitFor((m) => m.type === "snapshot");
+  b.messages.length = 0;
+
+  a.ws.send(JSON.stringify({
+    type: "create_order",
+    customer: "Teste Manual",
+    origin: "balcao",
+    lines: [{ itemId: "forja-classico", qty: 2 }, { itemId: "refri-lata", qty: 1 }],
+  }));
+  const created = await b.waitFor((m) => m.type === "order_created");
+  assert.equal(created.order.customer, "Teste Manual");
+  assert.equal(created.order.origin, "balcao");
+  assert.equal(created.order.totalCents, 2 * 3200 + 700);
+  a.ws.close();
+  b.ws.close();
+});
+
+test("WS: create_order recusa vazio e item desconhecido", async () => {
+  const a = await connectClient();
+  await a.waitFor((m) => m.type === "snapshot");
+  a.ws.send(JSON.stringify({ type: "create_order", customer: "X", origin: "app", lines: [] }));
+  const e1 = await a.waitFor((m) => m.type === "error");
+  assert.equal(e1.error, "pedido_vazio");
+  a.ws.send(JSON.stringify({
+    type: "create_order", customer: "X", origin: "app",
+    lines: [{ itemId: "nao-existe", qty: 1 }],
+  }));
+  const e2 = await a.waitFor((m) => m.type === "error" && m.error === "item_invalido");
+  assert.equal(e2.error, "item_invalido");
+  a.ws.close();
+});
+
 test("WS: presença reflete conexões (kpis.conectados >= 2 com 2 clientes)", async () => {
   const a = await connectClient();
   const b = await connectClient();
